@@ -1,0 +1,25 @@
+[Unit]
+Description=Quansheng Dock Network Host (serial)
+After=network.target
+
+[Service]
+Type=simple
+User=sdr-audio
+Group=sdr-audio
+SupplementaryGroups=dialout
+EnvironmentFile=/etc/sdr-control.env
+Environment=DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
+WorkingDirectory=/var/lib/qdnh
+StateDirectory=qdnh
+ExecStart=/usr/bin/python3 /opt/qdnh/start-qdnh.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target
