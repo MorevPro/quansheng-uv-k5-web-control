@@ -4,9 +4,41 @@
 
 ## What to connect
 
-Connect a Quansheng UV-K5 to a Linux computer or TV box. Use a compatible 3.3 V USB UART adapter or the [Arduino Mega bridge](mega-uart-bridge/README.md) at 38,400 baud. The UART carries commands and display data. For sound, connect the radio’s speaker output to the input of an ALSA sound card with suitable attenuation. To transmit audio, run a separate connection from the sound card output to the radio’s microphone input.
+Connect a Quansheng UV-K5 to a Linux computer. Use a compatible 3.3 V USB–UART adapter at 38,400 baud. The UART carries commands and display data. For sound, connect the radio’s speaker output to the input of an ALSA sound card with suitable attenuation. To transmit audio, run a separate connection from the sound card output to the radio’s microphone input.
 
 The radio runs [Quansheng Dock firmware](https://github.com/nicsure/quansheng-dock-fw). This project was tested with [version 0.32.21q](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q). [Quansheng Dock](https://github.com/nicsure/QuanshengDock) is the upstream desktop controller and protocol reference.
+
+### Wiring diagram
+
+```mermaid
+flowchart LR
+    host["Linux computer"]
+    uart["USB–UART adapter<br/>3.3 V logic, 38,400 baud"]
+    audio["USB sound card"]
+    ground(("Common ground"))
+
+    subgraph radio["Quansheng UV-K5"]
+        serialRx["3.5 mm sleeve · UART RX"]
+        serialTx["2.5 mm ring · UART TX"]
+        speaker["2.5 mm tip · speaker out"]
+        mic["3.5 mm ring · microphone in"]
+        radioGround["2.5 mm sleeve · GND"]
+    end
+
+    host <-->|USB| uart
+    host <-->|USB| audio
+    uart -->|TXD| serialRx
+    serialTx -->|RXD| uart
+    speaker --> rxPath["Receive audio<br/>Attenuator and DC blocking capacitor"]
+    rxPath -->|Line or mic input| audio
+    audio -->|One output channel| txPath["Optional transmit audio<br/>Attenuator and DC blocking capacitor"]
+    txPath --> mic
+    uart ---|GND| ground
+    audio ---|Audio GND| ground
+    radioGround --- ground
+```
+
+Leave the adapter’s power pin and the radio’s 3.5 mm tip open. The 3.5 mm sleeve carries UART RX. The common ground is the 2.5 mm sleeve. Check the sound card’s input pinout and start with low audio levels.
 
 ## Software modules
 
@@ -56,5 +88,3 @@ Optional QDNH setup uses [qdnh.service](qdnh.service), [start-qdnh.py](start-qdn
 ## Frequency list
 
 [frequency-presets.json](frequency-presets.json) contains starter entries for VHF, UHF and CB. It includes the numbered LPD and PMR channels in UHF and 40 CB channels in grid C. Channel names keep their original spelling. Shared edits are saved in `/var/lib/sdr-audio/frequencies.json`. The scanner stops on the first channel with detected activity.
-
-The starter entries draw on the [IARU Region 1 band plans](https://www.iaru-r1.org/about-us/committees-and-working-groups/vhf-uhf-shf-committee-c5/vhf-up-bandplanning/), [ARISS frequencies](https://www.ariss.org/contact-the-iss.html) and [Midland channel tables](https://www.midland-rus.ru/articles/otlichiya-cb-lpd-pmr-uhf).

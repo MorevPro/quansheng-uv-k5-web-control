@@ -4,9 +4,11 @@
 
 ## Equipo que hay que conectar
 
-Conecta el Quansheng UV-K5 a un ordenador o a un dispositivo de TV con Linux. Usa un adaptador USB UART de 3,3 V compatible o el [puente Arduino Mega](mega-uart-bridge/README.md) a 38 400 baudios. El UART transporta órdenes y datos de pantalla. Para escuchar, conecta la salida del altavoz de la radio a la entrada de una tarjeta de sonido ALSA con la atenuación adecuada. Para transmitir audio, conecta por separado la salida de la tarjeta a la entrada de micrófono de la radio.
+Conecta el Quansheng UV-K5 a un ordenador con Linux mediante un adaptador USB–UART compatible de 3,3 V. Configúralo a 38 400 baudios. El UART transporta órdenes y datos de pantalla. Para escuchar, conecta la salida del altavoz de la radio a la entrada de una tarjeta de sonido ALSA con la atenuación adecuada. Para transmitir audio, conecta por separado la salida de la tarjeta a la entrada de micrófono de la radio.
 
 Instala el [firmware Quansheng Dock](https://github.com/nicsure/quansheng-dock-fw). El proyecto se ha probado con la [versión 0.32.21q](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q). [Quansheng Dock](https://github.com/nicsure/QuanshengDock) es el programa original de escritorio y la referencia del protocolo.
+
+[Esquema de conexiones](README.md#wiring-diagram)
 
 ## Módulos de software
 
@@ -54,5 +56,3 @@ Abre la página de inicio e introduce una de las contraseñas. El operador puede
 ## Lista de frecuencias
 
 [frequency-presets.json](frequency-presets.json) contiene una lista inicial de VHF, UHF y CB, con los canales numerados LPD y PMR y los 40 canales de la cuadrícula C de CB. Los nombres de los canales conservan su grafía original. Los cambios en la lista común se guardan en `/var/lib/sdr-audio/frequencies.json`. El escaneo se detiene en el primer canal con actividad detectada.
-
-Las frecuencias se basan en los [planes de banda de IARU Región 1](https://www.iaru-r1.org/about-us/committees-and-working-groups/vhf-uhf-shf-committee-c5/vhf-up-bandplanning/), las [frecuencias de ARISS](https://www.ariss.org/contact-the-iss.html) y las [tablas de canales de Midland](https://www.midland-rus.ru/articles/otlichiya-cb-lpd-pmr-uhf).

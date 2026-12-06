@@ -4,9 +4,11 @@
 
 ## Что подключить
 
-Подключите Quansheng UV-K5 к компьютеру или TV-боксу с Linux через совместимый USB UART на 3,3 В или [мост Arduino Mega](mega-uart-bridge/README.md) на скорости 38 400 бод. По UART идут команды и данные экрана. Для приёма соедините выход динамика рации со входом звуковой карты ALSA через подходящий аттенюатор. Для передачи звука соедините выход звуковой карты с микрофонным входом рации отдельным кабелем.
+Подключите Quansheng UV-K5 к компьютеру с Linux через совместимый адаптер USB–UART на 3,3 В. Установите скорость 38 400 бод. По UART идут команды и данные экрана. Для приёма соедините выход динамика рации со входом звуковой карты ALSA через подходящий аттенюатор. Для передачи звука соедините выход звуковой карты с микрофонным входом рации отдельным кабелем.
 
 Установите [прошивку Quansheng Dock](https://github.com/nicsure/quansheng-dock-fw). Проект проверен с [версией 0.32.21q](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q). Исходный настольный пульт и описание протокола доступны в проекте [Quansheng Dock](https://github.com/nicsure/QuanshengDock).
+
+[Схема подключения](README.md#wiring-diagram)
 
 ## Программные модули
 
@@ -56,5 +58,3 @@ sudo systemctl restart sdr-audio
 ## Справочник частот
 
 В [frequency-presets.json](frequency-presets.json) есть начальный список VHF, UHF и CB. В него входят нумерованные каналы LPD и PMR, а также 40 каналов сетки C диапазона CB. Названия сохранены в исходном написании. Общие изменения записываются в `/var/lib/sdr-audio/frequencies.json`. Сканирование останавливается на первом канале с обнаруженной активностью.
-
-Источники частот — [план IARU Region 1](https://www.iaru-r1.org/about-us/committees-and-working-groups/vhf-uhf-shf-committee-c5/vhf-up-bandplanning/), [частоты ARISS](https://www.ariss.org/contact-the-iss.html) и [таблицы Midland](https://www.midland-rus.ru/articles/otlichiya-cb-lpd-pmr-uhf).

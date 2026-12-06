@@ -4,9 +4,11 @@
 
 ## 连接硬件
 
-将 Quansheng UV-K5 连接到 Linux 电脑或电视盒。使用兼容的 3.3 V USB 转 UART 适配器，或使用 [Arduino Mega 串口桥](mega-uart-bridge/README.md)，波特率设为 38 400。UART 负责传输控制指令和屏幕数据。接收音频时，将电台扬声器输出经适当衰减接到 ALSA 声卡输入。发送音频时，用独立的音频线将声卡输出接到电台麦克风输入。
+将 Quansheng UV-K5 通过兼容的 3.3 V USB 转 UART 适配器连接到 Linux 电脑，波特率设为 38 400。UART 负责传输控制指令和屏幕数据。接收音频时，将电台扬声器输出经适当衰减接到 ALSA 声卡输入。发送音频时，用独立的音频线将声卡输出接到电台麦克风输入。
 
 安装 [Quansheng Dock 固件](https://github.com/nicsure/quansheng-dock-fw)。本项目使用 [0.32.21q 版](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q) 测试。[Quansheng Dock](https://github.com/nicsure/QuanshengDock) 是原始桌面控制工具，也是通信协议的参考。
+
+[接线图](README.md#wiring-diagram)
 
 ## 软件模块
 
@@ -54,5 +56,3 @@ sudo systemctl restart sdr-audio
 ## 频率列表
 
 [frequency-presets.json](frequency-presets.json) 提供 VHF、UHF 和 CB 的初始频率列表，包含编号的 LPD、PMR 信道，以及 CB C 组的 40 个信道。信道名称保留原文。共享列表的修改保存在 `/var/lib/sdr-audio/frequencies.json`。列表扫描遇到第一个检测到信号的信道时停止。
-
-频率参考 [IARU 第 1 区频段规划](https://www.iaru-r1.org/about-us/committees-and-working-groups/vhf-uhf-shf-committee-c5/vhf-up-bandplanning/)、[ARISS 频率表](https://www.ariss.org/contact-the-iss.html)及 [Midland 信道表](https://www.midland-rus.ru/articles/otlichiya-cb-lpd-pmr-uhf)。

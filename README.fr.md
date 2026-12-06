@@ -4,9 +4,11 @@
 
 ## Matériel à connecter
 
-Reliez le Quansheng UV-K5 à un ordinateur ou à un boîtier TV sous Linux avec un adaptateur USB UART 3,3 V compatible ou le [pont Arduino Mega](mega-uart-bridge/README.md) à 38 400 bauds. L’UART transporte les commandes et les données de l’écran. Pour écouter la radio, reliez la sortie du haut-parleur à l’entrée d’une carte son ALSA avec une atténuation adaptée. Pour émettre, reliez séparément la sortie de la carte son à l’entrée microphone de la radio.
+Reliez le Quansheng UV-K5 à un ordinateur sous Linux avec un adaptateur USB–UART 3,3 V compatible. Réglez la vitesse à 38 400 bauds. L’UART transporte les commandes et les données de l’écran. Pour écouter la radio, reliez la sortie du haut-parleur à l’entrée d’une carte son ALSA avec une atténuation adaptée. Pour émettre, reliez séparément la sortie de la carte son à l’entrée microphone de la radio.
 
 Installez le [micrologiciel Quansheng Dock](https://github.com/nicsure/quansheng-dock-fw). Le projet a été testé avec la [version 0.32.21q](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q). [Quansheng Dock](https://github.com/nicsure/QuanshengDock) est le logiciel de commande d’origine et la référence du protocole.
+
+[Schéma de câblage](README.md#wiring-diagram)
 
 ## Modules logiciels
 
@@ -54,5 +56,3 @@ Ouvrez la page d’accueil et saisissez l’un des mots de passe. L’opérateur
 ## Liste des fréquences
 
 [frequency-presets.json](frequency-presets.json) contient une liste de départ pour les bandes VHF, UHF et CB, avec les canaux LPD et PMR numérotés et les 40 canaux CB de la grille C. Les noms d’origine sont conservés. Les modifications de la liste commune sont enregistrées dans `/var/lib/sdr-audio/frequencies.json`. Le balayage s’arrête au premier canal sur lequel une activité est détectée.
-
-Les fréquences proviennent des [plans IARU Région 1](https://www.iaru-r1.org/about-us/committees-and-working-groups/vhf-uhf-shf-committee-c5/vhf-up-bandplanning/), des [fréquences ARISS](https://www.ariss.org/contact-the-iss.html) et des [tableaux Midland](https://www.midland-rus.ru/articles/otlichiya-cb-lpd-pmr-uhf).
