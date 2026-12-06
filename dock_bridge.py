@@ -15,6 +15,7 @@ import os
 import select
 import signal
 import socket
+from statistics import median
 import sys
 import termios
 import time
@@ -178,7 +179,8 @@ def main(path):
     qdnh_password = os.environ.get("CONTROL_PASSWORD", "")
     auto_detect = path == "auto" and not qdnh_host
     snapshot = {"online": False, "transport_connected": False, "multiple_serial_ports": False,
-                "device": None, "firmware": None, "mode": None,
+                "device": None, "firmware": None, "mode": None, "preset_busy": False,
+                "channel_scan": {"active": False},
                 "battery_v": None, "signal": None, "cursor": None, "screen": {},
                 "screen_b64": None, "last_seen": None,
                 "spectrum": {"active": False, "center_mhz": 145.5, "span_mhz": 1.0,
@@ -195,6 +197,78 @@ def main(path):
     next_key_at = 0
     next_poll = 0
     last_emit = 0
+    preset_tune = None
+    preset_modulation = None
+    scan_queue = deque()
+    scan_target = None
+    scan_samples = []
+    scan_sequence = -1
+    scan_ready = 0
+    scan_deadline = 0
+    previous_spectrum = None
+    scan_retried = False
+
+    def stop_channel_scan(result, found=None):
+        nonlocal scan_target, next_poll, previous_spectrum
+        status = snapshot["channel_scan"]
+        status.update(active=False, result=result, found=found)
+        scan_queue.clear()
+        scan_target = None
+        if previous_spectrum is not None:
+            snapshot["spectrum"] = previous_spectrum
+            previous_spectrum = None
+        snapshot["spectrum"]["active"] = bool(found)
+        if not found:
+            os.write(fd, frame(0x0801, RELEASE.to_bytes(2, "little")))
+            snapshot["spectrum"]["active"] = False
+            sweep.clear()
+            buf.clear()
+            next_poll = time.monotonic() + 0.3
+        emit(snapshot)
+
+    def advance_channel_scan(retry=False):
+        nonlocal scan_target, scan_ready, scan_deadline, scan_sequence, scan_retried
+        status = snapshot["channel_scan"]
+        if not retry:
+            if not scan_queue:
+                stop_channel_scan("error" if status["unread"] == status["total"] else "quiet")
+                return
+            scan_target = scan_queue.popleft()
+            status["checked"] += 1
+            status["current"] = scan_target[0]
+        scan_retried = retry
+        _, frequency, _ = scan_target
+        payload = (round(frequency * 100000).to_bytes(4, "little") + (5000).to_bytes(4, "little")
+                   + (3).to_bytes(2, "little"))
+        spectrum = snapshot["spectrum"]
+        command = 0x0809 if spectrum["active"] else 0x0808
+        spectrum.update(active=True, bins=3, levels=[], center_mhz=frequency, span_mhz=0.1)
+        sweep.clear()
+        scan_samples.clear()
+        scan_sequence = spectrum["seq"]
+        scan_ready = time.monotonic() + 0.12
+        scan_deadline = scan_ready + 1.15
+        os.write(fd, frame(command, payload))
+        emit(snapshot)
+
+    def tune_frequency(frequency):
+        nonlocal next_poll
+        payload = round(frequency * 100000).to_bytes(4, "little") + bytes(6)
+        os.write(fd, frame(0x0809, payload))
+        snapshot["spectrum"]["active"] = False
+        snapshot["tuned_mhz"] = frequency
+        sweep.clear()
+        buf.clear()
+        next_poll = time.monotonic() + 0.3
+        emit(snapshot)
+
+    def queue_modulation(modulation):
+        # Firmware menu item 13 is Demodu, with FM, AM and USB at indices 0–2.
+        pending_keys.extend(("EXIT", "EXIT", "MENU", "1", "3",
+                             "MENU", str(("FM", "AM", "USB").index(modulation)),
+                             "MENU", "EXIT", "EXIT"))
+        snapshot["modulation_requested"] = modulation
+        emit(snapshot)
 
     def stop_on_signal(_signum, _frame):
         if fd is not None:
@@ -264,6 +338,31 @@ def main(path):
                         continue
                     key = command.get("key") if isinstance(command, dict) else None
                     ptt = command.get("ptt") if isinstance(command, dict) else None
+                    if not isinstance(command, dict):
+                        continue
+                    if snapshot["channel_scan"]["active"]:
+                        if command.get("channel_scan_stop"):
+                            stop_channel_scan("stopped")
+                        elif "preset_mhz" in command:
+                            stop_channel_scan("stopped", found=command.get("preset_id"))
+                        else:
+                            continue
+                        snapshot["preset_busy"] = False
+                    if snapshot["preset_busy"]:
+                        continue
+                    if command.get("channel_scan") and not ptt_active:
+                        pending_keys.clear()
+                        if release_at is not None:
+                            os.write(fd, frame(0x0801, RELEASE.to_bytes(2, "little")))
+                            release_at = None
+                            snapshot["spectrum"]["active"] = False
+                        scan_queue.extend(command["channel_scan"])
+                        previous_spectrum = snapshot["spectrum"].copy()
+                        snapshot["channel_scan"] = {"active": True, "run": command["run"],
+                                                    "checked": 0, "total": len(scan_queue), "unread": 0}
+                        snapshot["preset_busy"] = True
+                        advance_channel_scan()
+                        continue
                     if ptt == "start" and not snapshot["spectrum"]["active"]:
                         pending_keys.clear()
                         if release_at is not None:
@@ -320,52 +419,93 @@ def main(path):
                             buf.clear()
                             next_poll = time.monotonic() + 0.2
                             emit(snapshot)
+                    elif isinstance(command, dict) and "preset_mhz" in command:
+                        frequency, modulation = command["preset_mhz"], command.get("modulation")
+                        if (not ptt_active and isinstance(frequency, (int, float))
+                                and not isinstance(frequency, bool) and 18 <= frequency <= 600
+                                and modulation in ("FM", "AM", "USB")):
+                            pending_keys.clear()
+                            if release_at is not None:
+                                os.write(fd, frame(0x0801, RELEASE.to_bytes(2, "little")))
+                                release_at = None
+                            snapshot["preset_busy"] = True
+                            if not snapshot["spectrum"]["active"]:
+                                # A zero-density tune is only handled inside the Dock scan loop.
+                                payload = round(frequency * 100000).to_bytes(4, "little") + bytes(4) + b"\x01\x00"
+                                os.write(fd, frame(0x0808, payload))
+                            preset_tune = (time.monotonic() + 0.15, frequency, modulation)
+                            emit(snapshot)
                     elif isinstance(command, dict) and "tune_mhz" in command:
                         frequency = command["tune_mhz"]
                         if (not ptt_active
                                 and isinstance(frequency, (int, float)) and not isinstance(frequency, bool)
                                 and 50 <= frequency <= 600):
-                            frequency = round(frequency * 100000) / 100000
-                            payload = (round(frequency * 100000).to_bytes(4, "little")
-                                       + (0).to_bytes(4, "little") + (0).to_bytes(2, "little"))
-                            os.write(fd, frame(0x0809, payload))
-                            snapshot["spectrum"]["active"] = False
-                            snapshot["tuned_mhz"] = frequency
-                            sweep.clear()
-                            buf.clear()
-                            next_poll = time.monotonic() + 0.2
-                            emit(snapshot)
+                            tune_frequency(round(frequency * 100000) / 100000)
                     elif isinstance(command, dict) and "modulation" in command:
                         modulation = command["modulation"]
                         if (modulation in ("FM", "AM", "USB") and not ptt_active
                                 and not snapshot["spectrum"]["active"]
                                 and len(pending_keys) == 0 and release_at is None):
-                            # Firmware menu item 13 is Demodu. Numeric submenu values
-                            # 0/1/2 select FM/AM/USB on the installed Dock firmware.
-                            pending_keys.extend(("EXIT", "EXIT", "MENU", "1", "3",
-                                                 "MENU", str(("FM", "AM", "USB").index(modulation)),
-                                                 "MENU", "EXIT"))
-                            snapshot["modulation_requested"] = modulation
-                            emit(snapshot)
+                            queue_modulation(modulation)
                     elif (key in KEYS and len(pending_keys) < 32 and not ptt_active
                           and not snapshot["spectrum"]["active"]):
                         pending_keys.append(key)
                     elif (isinstance(command, dict) and command.get("refresh")
                           and not snapshot["spectrum"]["active"]):
                         os.write(fd, frame(0x0803))
+            if scan_target:
+                spectrum = snapshot["spectrum"]
+                now = time.monotonic()
+                if now >= scan_ready and spectrum["seq"] != scan_sequence and len(spectrum["levels"]) == 3:
+                    scan_sequence = spectrum["seq"]
+                    left, center, right = spectrum["levels"]
+                    scan_samples.append(center - max(left, right))
+                    if len(scan_samples) >= 3:
+                        if median(scan_samples) >= 8:
+                            preset_id, frequency, modulation = scan_target
+                            stop_channel_scan("found", found=preset_id)
+                            preset_tune = (now, frequency, modulation)
+                        else:
+                            advance_channel_scan()
+                elif now >= scan_deadline:
+                    os.write(fd, frame(0x0801, RELEASE.to_bytes(2, "little")))
+                    spectrum["active"] = False
+                    buf.clear()
+                    if scan_retried:
+                        snapshot["channel_scan"]["unread"] += 1
+                        advance_channel_scan()
+                    else:
+                        advance_channel_scan(retry=True)
+            if preset_tune and time.monotonic() >= preset_tune[0]:
+                _, frequency, modulation = preset_tune
+                preset_tune = None
+                tune_frequency(frequency)
+                preset_modulation = (time.monotonic() + 0.3, modulation)
+            if preset_modulation and time.monotonic() >= preset_modulation[0]:
+                _, modulation = preset_modulation
+                preset_modulation = None
+                queue_modulation(modulation)
             if release_at and time.monotonic() >= release_at:
                 os.write(fd, frame(0x0801, RELEASE.to_bytes(2, "little")))
                 release_at = None
-                os.write(fd, frame(0x0803))
-                next_key_at = time.monotonic() + 0.05
+                # A 1025-byte screen dump occupies the 38400 baud UART long enough
+                # to make consecutive key presses and releases arrive together.
+                if not snapshot["preset_busy"]:
+                    os.write(fd, frame(0x0803))
+                next_key_at = time.monotonic() + (0.10 if snapshot["preset_busy"] else 0.05)
             if ptt_active and time.monotonic() - ptt_last_seen > 1.5:
                 ptt_active = False
                 os.write(fd, frame(0x0801, RELEASE.to_bytes(2, "little")))
             if not ptt_active and release_at is None and pending_keys and time.monotonic() >= next_key_at:
                 key = pending_keys.popleft()
                 os.write(fd, frame(0x0801, KEYS[key].to_bytes(2, "little")))
-                release_at = time.monotonic() + 0.08
-            if not snapshot["spectrum"]["active"] and time.monotonic() >= next_poll:
+                release_at = time.monotonic() + (0.12 if snapshot["preset_busy"] else 0.08)
+            if (snapshot["preset_busy"] and preset_tune is None and preset_modulation is None
+                    and not pending_keys and release_at is None and not snapshot["channel_scan"]["active"]):
+                snapshot["preset_busy"] = False
+                emit(snapshot)
+            if (not snapshot["preset_busy"] and not snapshot["spectrum"]["active"]
+                    and time.monotonic() >= next_poll):
                 os.write(fd, frame(0x0803))
                 next_poll = time.monotonic() + 2
             if snapshot["last_seen"] and time.time() - snapshot["last_seen"] > 20 and snapshot["online"]:
@@ -381,6 +521,15 @@ def main(path):
             pending_keys.clear()
             release_at = None
             ptt_active = False
+            preset_tune = preset_modulation = None
+            if snapshot["channel_scan"]["active"]:
+                snapshot["channel_scan"].update(active=False, result="error")
+            scan_queue.clear()
+            scan_target = None
+            if previous_spectrum is not None:
+                snapshot["spectrum"] = previous_spectrum
+                previous_spectrum = None
+            snapshot["preset_busy"] = False
             snapshot["spectrum"]["active"] = False
             emit(snapshot)
 

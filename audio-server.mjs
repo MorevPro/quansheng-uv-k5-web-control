@@ -1,7 +1,8 @@
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const port = Number(process.env.PORT || 8090);
@@ -29,6 +30,122 @@ const allowedKeys = new Set(['0','1','2','3','4','5','6','7','8','9','UP','DOWN'
 const txEnabled = process.env.TX_ENABLED === '1';
 const txDevice = process.env.TX_ALSA_DEVICE || 'hw:CARD=Device,DEV=0';
 let txSession = null;
+const stateDirectory = process.env.STATE_DIRECTORY || '/var/lib/sdr-audio';
+const presetsPath = join(stateDirectory, 'frequencies.json');
+let presets = JSON.parse(readFileSync(existsSync(presetsPath) ? presetsPath
+  : new URL('./frequency-presets.json', import.meta.url), 'utf8'));
+
+function savePresets(next) {
+  const temp = `${presetsPath}.tmp`;
+  const file = openSync(temp, 'w', 0o600);
+  try {
+    writeFileSync(file, JSON.stringify(next, null, 2) + '\n');
+    fsyncSync(file);
+  } finally {
+    closeSync(file);
+  }
+  renameSync(temp, presetsPath);
+  presets = next;
+  const directory = openSync(stateDirectory, 'r');
+  try { fsyncSync(directory); } finally { closeSync(directory); }
+}
+
+function handlePresetRequest(request, response, pathname, role) {
+  const json = (status, data) => response.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+  }).end(JSON.stringify(data));
+  if (!role) { json(401, { error: 'Требуется вход' }); return; }
+  const selecting = pathname === '/api/radio/presets/select';
+  const scanning = pathname === '/api/radio/presets/scan';
+  if (!selecting && !scanning && request.method === 'GET') { json(200, presets); return; }
+  if (request.method !== 'POST' || request.headers['x-sdr-control'] !== '1'
+      || request.headers['content-type'] !== 'application/json') {
+    json(400, { error: 'Некорректный запрос' }); return;
+  }
+  if (!selecting && !scanning && role !== 'operator') { json(403, { error: 'Справочник меняет оператор' }); return; }
+  let body = '';
+  request.on('data', chunk => {
+    body += chunk;
+    if (Buffer.byteLength(body) > (scanning ? 32000 : 1024)) request.destroy();
+  });
+  request.on('end', () => {
+    let input;
+    try { input = JSON.parse(body); } catch { json(400, { error: 'Некорректный запрос' }); return; }
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      json(400, { error: 'Некорректный запрос' }); return;
+    }
+    if (scanning) {
+      if (!radio.online || !bridge?.stdin.writable) { json(503, { error: 'Рация недоступна' }); return; }
+      if (input.action === 'stop' && radio.channel_scan?.active) {
+        bridge.stdin.write(JSON.stringify({ channel_scan_stop: true }) + '\n');
+        json(202, { stopping: true });
+        return;
+      }
+      if (input.action !== 'start' || (input.ids !== undefined && !Array.isArray(input.ids))) {
+        json(400, { error: 'Некорректный запрос сканирования' }); return;
+      }
+      if (txSession || radio.preset_busy) { json(409, { error: 'Рация занята' }); return; }
+      const order = input.ids && new Map(input.ids.map((id, index) => [id, index]));
+      const included = presets.filter(preset => !order || order.has(preset.id));
+      if (order) included.sort((a, b) => order.get(a.id) - order.get(b.id));
+      else if (input.sort === 'name') included.sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true }));
+      else if (input.sort === 'frequency') included.sort((a, b) => a.frequency_mhz - b.frequency_mhz);
+      const seen = new Set();
+      const channels = [];
+      for (const preset of included) {
+        if (seen.has(preset.frequency_mhz)) continue;
+        seen.add(preset.frequency_mhz);
+        channels.push([preset.id, preset.frequency_mhz, preset.mode]);
+      }
+      if (!channels.length) { json(400, { error: 'В списке нет частот' }); return; }
+      const run = randomUUID();
+      radio.preset_busy = true;
+      radio.channel_scan = { run, active: true, checked: 0, total: channels.length };
+      bridge.stdin.write(JSON.stringify({ channel_scan: channels, run }) + '\n');
+      json(202, radio.channel_scan);
+      return;
+    }
+    const index = presets.findIndex(preset => preset.id === input.id);
+    if (selecting) {
+      if (index < 0) { json(404, { error: 'Частота удалена из справочника' }); return; }
+      if (!radio.online || !bridge?.stdin.writable) { json(503, { error: 'Рация недоступна' }); return; }
+      if (txSession || (radio.preset_busy && !radio.channel_scan?.active)) { json(409, { error: 'Рация занята' }); return; }
+      const preset = presets[index];
+      radio.preset_busy = true;
+      bridge.stdin.write(JSON.stringify({ preset_mhz: preset.frequency_mhz, modulation: preset.mode, preset_id: preset.id }) + '\n');
+      json(202, preset);
+      return;
+    }
+    const { action, frequency_mhz, mode } = input;
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    if (!['add', 'update', 'delete'].includes(action)) { json(400, { error: 'Неизвестное действие' }); return; }
+    if (action !== 'add' && index < 0) { json(404, { error: 'Частота удалена из справочника' }); return; }
+    if (action !== 'delete' && (!name || name.length > 100 || !Number.isFinite(frequency_mhz)
+        || frequency_mhz < 18 || frequency_mhz > 600 || !['FM', 'AM', 'USB'].includes(mode))) {
+      json(400, { error: 'Укажите название, частоту 18–600 МГц и модуляцию' }); return;
+    }
+    const next = [...presets];
+    if (action === 'delete') next.splice(index, 1);
+    else {
+      const frequency = Math.round(frequency_mhz * 100000) / 100000;
+      if (presets.some((preset, position) => position !== index && preset.frequency_mhz === frequency)) {
+        json(409, { code: 'duplicate_frequency', error: 'Эта частота уже есть в списке' }); return;
+      }
+      const updated = { ...presets[index], id: action === 'add' ? randomUUID() : input.id, name,
+        frequency_mhz: frequency, mode };
+      if (action === 'add') next.push(updated);
+      else next[index] = updated;
+    }
+    try { savePresets(next); }
+    catch (error) {
+      console.error('Frequency presets:', error.message);
+      json(500, { error: 'Не удалось сохранить справочник' });
+      return;
+    }
+    json(200, presets);
+  });
+}
+
 function stopTx() {
   const session = txSession;
   if (!session) return;
@@ -76,7 +193,7 @@ function startBridge() {
   });
   bridge.on('exit', () => {
     stopTx();
-    radio = { ...radio, online: false, transport_connected: false, screen_b64: null };
+    radio = { ...radio, online: false, transport_connected: false, screen_b64: null, channel_scan: { active: false, result: 'error' }, preset_busy: false };
     if (!shuttingDown) bridgeTimer = setTimeout(startBridge, 2000);
   });
   bridge.on('error', error => console.error('Radio bridge:', error.message));
@@ -148,13 +265,26 @@ function startEncoder() {
   encoder.on('error', error => console.error('Audio encoder:', error.message));
 }
 
-function loginPage(error = false) { return `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Вход · UV-K5</title><style>body{background:#181818;color:#f3f3f3;font:16px/1.5 system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;margin:0;padding:24px}main{background:#272727;border:1px solid #414141;border-radius:16px;padding:32px;width:min(100%,420px)}h1{font-size:28px;margin:0 0 8px}p{color:#bdbdbd}label{display:grid;gap:8px;margin:24px 0 16px}input,button{font:inherit;border-radius:8px;padding:10px 12px;width:100%}input{background:#181818;border:1px solid #666;color:white}button{background:#a9c8ff;border:0;color:#111;cursor:pointer;font-weight:700}.error{color:#ffae92}</style><main><h1>Управление UV-K5</h1><p>Введите пароль для доступа к пульту.</p>${error ? '<p class="error">Неверный пароль</p>' : ''}<form method="post" action="/login"><label>Пароль<input type="password" name="password" autocomplete="current-password" required autofocus></label><button type="submit">Войти</button></form></main></html>`; }
+function loginPage(error = false) { return `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Вход · UV-K5</title><style>body{background:#181818;color:#f3f3f3;font:16px/1.5 system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;margin:0;padding:24px}main{background:#272727;border:1px solid #414141;border-radius:16px;padding:32px;width:min(100%,420px)}h1{font-size:28px;margin:0 0 8px}p{color:#bdbdbd}label{display:grid;gap:8px;margin:24px 0 16px}input,button{font:inherit;border-radius:8px;padding:10px 12px;width:100%}input{background:#181818;border:1px solid #666;color:white}button{background:#a9c8ff;border:0;color:#111;cursor:pointer;font-weight:700}.error{color:#ffae92}</style><main><h1 data-login="0">Управление UV-K5</h1><p data-login="1">Введите пароль для доступа к пульту.</p>${error ? '<p class="error" data-login="2">Неверный пароль</p>' : ''}<form method="post" action="/login"><label><span data-login="3">Пароль</span><input type="password" name="password" autocomplete="current-password" required autofocus></label><button type="submit" data-login="4">Войти</button></form></main><script>
+const loginLabels = {"en": ["UV-K5 control", "Enter the password to open the control panel.", "Incorrect password", "Password", "Sign in"], "ru": ["Управление UV-K5", "Введите пароль для доступа к пульту.", "Неверный пароль", "Пароль", "Войти"], "fr": ["Commande du UV-K5", "Saisissez le mot de passe pour accéder au panneau de commande.", "Mot de passe incorrect", "Mot de passe", "Se connecter"], "de": ["UV-K5-Steuerung", "Geben Sie das Passwort für die Steuerung ein.", "Falsches Passwort", "Passwort", "Anmelden"], "zh": ["UV-K5 控制面板", "请输入密码以打开控制面板。", "密码错误", "密码", "登录"], "es": ["Control del UV-K5", "Introduce la contraseña para abrir el panel de control.", "Contraseña incorrecta", "Contraseña", "Iniciar sesión"]};
+const saved = localStorage.getItem('sdr-language') || navigator.language.split('-')[0];
+const lang = Object.hasOwn(loginLabels, saved) ? saved : 'en';
+document.documentElement.lang = lang;
+document.title = loginLabels[lang][0];
+document.querySelectorAll('[data-login]').forEach(element => {
+  element.textContent = loginLabels[lang][Number(element.dataset.login)];
+});
+</script></html>`; }
 const controlPage = readFileSync(new URL('./control.html', import.meta.url), 'utf8');
 const sessionCookie = 'Path=/; HttpOnly; Secure; SameSite=Lax';
 const radioCommands = ['/api/radio/key', '/api/radio/scan', '/api/radio/tune', '/api/radio/modulation'];
 const server = http.createServer((request, response) => {
   const pathname = new URL(request.url, 'http://localhost').pathname;
   const role = requestRole(request);
+  if (pathname === '/api/radio/presets' || pathname === '/api/radio/presets/select' || pathname === '/api/radio/presets/scan') {
+    handlePresetRequest(request, response, pathname, role);
+    return;
+  }
   if (['/', '/control', '/operator', '/user'].includes(pathname)
       && ['GET', 'HEAD'].includes(request.method)) {
     if (role && pathname !== `/${role}`) {
@@ -178,7 +308,7 @@ const server = http.createServer((request, response) => {
     }
     if (pathname === '/api/radio/tx/start') {
       if (!txAvailable()) { response.writeHead(503).end('Аудиовыход недоступен'); return; }
-      if (txSession || !radio.online || radio.spectrum?.active || !bridge?.stdin.writable) {
+      if (txSession || radio.preset_busy || !radio.online || radio.spectrum?.active || !bridge?.stdin.writable) {
         response.writeHead(409).end(); return;
       }
       const id = startTx();
@@ -239,7 +369,7 @@ const server = http.createServer((request, response) => {
     if (!role) { response.writeHead(401, { 'Cache-Control': 'no-store' }).end(); return; }
     if (pathname === '/api/radio' && request.method === 'GET') {
       response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      response.end(JSON.stringify({ ...radio, tx_enabled: role === 'operator' && txAvailable(), tx_active: Boolean(txSession) }));
+      response.end(JSON.stringify({ ...radio, audio_ready: audioReady, tx_enabled: role === 'operator' && txAvailable(), tx_active: Boolean(txSession) }));
       return;
     }
     if (radioCommands.includes(pathname) && request.method === 'POST') {
@@ -281,6 +411,7 @@ const server = http.createServer((request, response) => {
           command = { scan: 'start', center_mhz: center, span_mhz: span, bins };
         } else { response.writeHead(400).end(); return; }
         if (!radio.online || !bridge?.stdin.writable) { response.writeHead(503).end(); return; }
+        if (radio.preset_busy) { response.writeHead(409).end(); return; }
         bridge.stdin.write(JSON.stringify(command) + '\n');
         response.writeHead(202).end();
       });

@@ -8,6 +8,7 @@ User=sdr-audio
 Group=sdr-audio
 SupplementaryGroups=audio dialout
 WorkingDirectory=/opt/sdr-audio
+StateDirectory=sdr-audio
 EnvironmentFile=/etc/sdr-control.env
 ExecStart=/usr/bin/node /opt/sdr-audio/audio-server.mjs
 Restart=always
