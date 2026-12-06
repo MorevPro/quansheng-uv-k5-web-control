@@ -19,7 +19,37 @@ Verbinde das Quansheng UV-K5 mit einem Linux-Rechner. Verwende einen passenden U
 
 Installiere die [Quansheng-Dock-Firmware](https://github.com/nicsure/quansheng-dock-fw). Dieses Projekt wurde mit [Version 0.32.21q](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q) getestet. [Quansheng Dock](https://github.com/nicsure/QuanshengDock) ist die ursprüngliche Desktop-Steuerung und die Referenz für das Protokoll.
 
-[Anschlussplan](README.md#wiring-diagram)
+### Anschlussplan
+
+```mermaid
+flowchart LR
+    host["Linux-Rechner"]
+    uart["USB–UART-Adapter<br/>3,3-V-Logik, 38 400 Baud"]
+    audio["USB-Soundkarte"]
+    ground(("Gemeinsame Masse"))
+
+    subgraph radio["Quansheng UV-K5"]
+        serialRx["3,5-mm-Schaft · UART RX"]
+        serialTx["2,5-mm-Ring · UART TX"]
+        speaker["2,5-mm-Spitze · Lautsprecherausgang"]
+        mic["3,5-mm-Ring · Mikrofoneingang"]
+        radioGround["2,5-mm-Schaft · GND"]
+    end
+
+    host <-->|USB| uart
+    host <-->|USB| audio
+    uart -->|TXD| serialRx
+    serialTx -->|RXD| uart
+    speaker --> rxPath["Empfangston<br/>Dämpfung und Koppelkondensator"]
+    rxPath -->|Line- oder Mikrofoneingang| audio
+    audio -->|Ein Ausgangskanal| txPath["Optionales Sendeaudio<br/>Dämpfung und Koppelkondensator"]
+    txPath --> mic
+    uart ---|GND| ground
+    audio ---|Audiomasse| ground
+    radioGround --- ground
+```
+
+Lass den Stromversorgungspin des Adapters und die 3,5-mm-Spitze des Funkgeräts frei. Am 3,5-mm-Schaft liegt UART RX an. Die gemeinsame Masse liegt am 2,5-mm-Schaft. Prüfe die Pinbelegung des Soundkarteneingangs und beginne mit niedrigen Audiopegeln.
 
 ## Softwaremodule
 
@@ -62,7 +92,9 @@ Setze unterschiedliche Passwörter für Betreiber (`CONTROL_PASSWORD`) und Nutze
 
 Nutze die [Nginx-Beispielkonfiguration](nginx.example.conf), um HTTPS an `127.0.0.1:8090` weiterzuleiten. Trage Domain und Zertifikatspfade ein und führe `sudo nginx -t` und `sudo systemctl reload nginx` aus. Prüfe den Dienst mit `curl http://127.0.0.1:8090/healthz`. `online` zeigt die Funkgeräteverbindung, `audio` den Empfangsstream.
 
-Öffne die Startseite und gib eines der Passwörter ein. Der Betreiber steuert das Funkgerät und bearbeitet die gemeinsame Liste. Nutzer können hören, Frequenzen umschalten, die Liste scannen und Favoriten im Browser speichern. Für PTT muss der Betreiber den Sendeaudioweg anschließen, `TX_ALSA_DEVICE` einstellen, `TX_ENABLED=1` setzen und dem Browser Mikrofonzugriff erlauben. Der Spektrumsuchlauf unterbricht vorübergehend den Empfangston.
+Öffne die Startseite und gib eines der Passwörter ein. Der Betreiber steuert das Funkgerät und bearbeitet die gemeinsame Liste. Nutzer können hören, Frequenzen umschalten, die Liste scannen und Favoriten im Browser speichern. Die PTT-Taste ist für Nutzer deaktiviert. Für PTT muss der Betreiber den Sendeaudioweg anschließen, `TX_ALSA_DEVICE` einstellen, `TX_ENABLED=1` setzen und dem Browser Mikrofonzugriff erlauben. Der Spektrumsuchlauf unterbricht vorübergehend den Empfangston.
+
+Für die optionale Verbindung über QDNH brauchst du [qdnh.service](qdnh.service), [start-qdnh.py](start-qdnh.py) und die [systemd-Ergänzung](sdr-audio-qdnh.conf). Installiere QDNH und die .NET-Laufzeit in `/opt/qdnh/app/` und `/opt/qdnh/dotnet/`. Lege das Startskript in `/opt/qdnh/` ab und gib den Port in `SERIAL_DEVICE` direkt an. Installiere den Dienst in `/etc/systemd/system/` und die Ergänzung in `/etc/systemd/system/sdr-audio.service.d/`. Lade anschließend systemd neu und starte die Websteuerung erneut.
 
 ## Frequenzliste
 

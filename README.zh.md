@@ -19,7 +19,37 @@
 
 安装 [Quansheng Dock 固件](https://github.com/nicsure/quansheng-dock-fw)。本项目使用 [0.32.21q 版](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q) 测试。[Quansheng Dock](https://github.com/nicsure/QuanshengDock) 是原始桌面控制工具，也是通信协议的参考。
 
-[接线图](README.md#wiring-diagram)
+### 接线图
+
+```mermaid
+flowchart LR
+    host["Linux 电脑"]
+    uart["USB 转 UART 适配器<br/>3.3 V 逻辑电平，38 400 波特"]
+    audio["USB 声卡"]
+    ground(("公共地"))
+
+    subgraph radio["Quansheng UV-K5"]
+        serialRx["3.5 mm 插头套筒 · UART RX"]
+        serialTx["2.5 mm 插头环 · UART TX"]
+        speaker["2.5 mm 插头尖端 · 扬声器输出"]
+        mic["3.5 mm 插头环 · 麦克风输入"]
+        radioGround["2.5 mm 插头套筒 · GND"]
+    end
+
+    host <-->|USB| uart
+    host <-->|USB| audio
+    uart -->|TXD| serialRx
+    serialTx -->|RXD| uart
+    speaker --> rxPath["接收音频<br/>衰减器和隔直电容"]
+    rxPath -->|线路或麦克风输入| audio
+    audio -->|一个输出声道| txPath["可选发射音频<br/>衰减器和隔直电容"]
+    txPath --> mic
+    uart ---|GND| ground
+    audio ---|音频地| ground
+    radioGround --- ground
+```
+
+适配器的电源引脚和电台 3.5 mm 插头的尖端保持悬空。3.5 mm 插头的套筒接 UART RX，2.5 mm 插头的套筒是公共地。请核对声卡输入的引脚定义，并从较低的音频电平开始。
 
 ## 软件模块
 
@@ -62,7 +92,9 @@ sudo systemctl restart sdr-audio
 
 参考 [Nginx 示例配置](nginx.example.conf)，将 HTTPS 请求转发给 `127.0.0.1:8090`。设置域名和证书路径，然后运行 `sudo nginx -t` 和 `sudo systemctl reload nginx`。用 `curl http://127.0.0.1:8090/healthz` 检查服务。字段 `online` 表示电台连接状态，`audio` 表示接收音频流状态。
 
-打开站点首页并输入其中一个密码。操作员可以控制电台和编辑共享列表。用户可以收听、切换频率、扫描列表，并在浏览器中管理收藏。操作员使用 PTT 前，应连接发射音频线，设置 `TX_ALSA_DEVICE` 和 `TX_ENABLED=1`，并授予浏览器麦克风权限。UV-K5 扫描频谱时会暂时中断接收音频。
+打开站点首页并输入其中一个密码。操作员可以控制电台和编辑共享列表。用户可以收听、切换频率、扫描列表，并在浏览器中管理收藏。普通用户无法使用 PTT 按钮。操作员使用 PTT 前，应连接发射音频线，设置 `TX_ALSA_DEVICE` 和 `TX_ENABLED=1`，并授予浏览器麦克风权限。UV-K5 扫描频谱时会暂时中断接收音频。
+
+如需使用 QDNH，请使用 [qdnh.service](qdnh.service)、[start-qdnh.py](start-qdnh.py) 和 [systemd 补充配置](sdr-audio-qdnh.conf)。分别将 QDNH 和 .NET 运行时安装到 `/opt/qdnh/app/` 和 `/opt/qdnh/dotnet/`，把启动脚本放到 `/opt/qdnh/`，并在 `SERIAL_DEVICE` 中指定端口。将服务文件安装到 `/etc/systemd/system/`，将补充配置放到 `/etc/systemd/system/sdr-audio.service.d/`。然后重新加载 systemd 并重启网页控制台。
 
 ## 频率列表
 

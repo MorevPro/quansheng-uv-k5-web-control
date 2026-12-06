@@ -19,7 +19,37 @@ Conecta el Quansheng UV-K5 a un ordenador con Linux mediante un adaptador USB–
 
 Instala el [firmware Quansheng Dock](https://github.com/nicsure/quansheng-dock-fw). El proyecto se ha probado con la [versión 0.32.21q](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q). [Quansheng Dock](https://github.com/nicsure/QuanshengDock) es el programa original de escritorio y la referencia del protocolo.
 
-[Esquema de conexiones](README.md#wiring-diagram)
+### Esquema de conexiones
+
+```mermaid
+flowchart LR
+    host["Ordenador con Linux"]
+    uart["Adaptador USB–UART<br/>Lógica de 3,3 V, 38 400 baudios"]
+    audio["Tarjeta de sonido USB"]
+    ground(("Masa común"))
+
+    subgraph radio["Quansheng UV-K5"]
+        serialRx["Base de 3,5 mm · UART RX"]
+        serialTx["Anillo de 2,5 mm · UART TX"]
+        speaker["Punta de 2,5 mm · salida de altavoz"]
+        mic["Anillo de 3,5 mm · entrada de micrófono"]
+        radioGround["Base de 2,5 mm · GND"]
+    end
+
+    host <-->|USB| uart
+    host <-->|USB| audio
+    uart -->|TXD| serialRx
+    serialTx -->|RXD| uart
+    speaker --> rxPath["Audio de recepción<br/>Atenuador y condensador de acoplamiento"]
+    rxPath -->|Entrada de línea o micrófono| audio
+    audio -->|Un canal de salida| txPath["Audio de transmisión opcional<br/>Atenuador y condensador de acoplamiento"]
+    txPath --> mic
+    uart ---|GND| ground
+    audio ---|Masa de audio| ground
+    radioGround --- ground
+```
+
+Deja sin conectar el pin de alimentación del adaptador y la punta del conector de 3,5 mm de la radio. La base del conector de 3,5 mm lleva UART RX. La masa común está en la base del conector de 2,5 mm. Comprueba los contactos de la entrada de la tarjeta de sonido y empieza con un nivel de audio bajo.
 
 ## Módulos de software
 
@@ -62,7 +92,9 @@ Define dos contraseñas distintas, `CONTROL_PASSWORD` para el operador y `USER_P
 
 Usa el [ejemplo de Nginx](nginx.example.conf) para reenviar HTTPS a `127.0.0.1:8090`. Indica el dominio y las rutas del certificado y ejecuta `sudo nginx -t` y `sudo systemctl reload nginx`. Comprueba el servicio con `curl http://127.0.0.1:8090/healthz`. El campo `online` indica el enlace con la radio y `audio` indica el estado del flujo de recepción.
 
-Abre la página de inicio e introduce una de las contraseñas. El operador puede controlar la radio y editar la lista común. El usuario puede escuchar, cambiar de frecuencia, escanear la lista y guardar favoritos en el navegador. Para usar PTT como operador, conecta la salida de audio de transmisión, ajusta `TX_ALSA_DEVICE`, activa `TX_ENABLED=1` y concede permiso al micrófono. El barrido del espectro interrumpe temporalmente el audio recibido.
+Abre la página de inicio e introduce una de las contraseñas. El operador puede controlar la radio y editar la lista común. El usuario puede escuchar, cambiar de frecuencia, escanear la lista y guardar favoritos en el navegador. El botón PTT está desactivado para los usuarios. Para usar PTT como operador, conecta la salida de audio de transmisión, ajusta `TX_ALSA_DEVICE`, activa `TX_ENABLED=1` y concede permiso al micrófono. El barrido del espectro interrumpe temporalmente el audio recibido.
+
+Para usar QDNH, utiliza [qdnh.service](qdnh.service), [start-qdnh.py](start-qdnh.py) y el [archivo de configuración adicional de systemd](sdr-audio-qdnh.conf). Instala QDNH y el entorno de ejecución .NET en `/opt/qdnh/app/` y `/opt/qdnh/dotnet/`, coloca el script de arranque en `/opt/qdnh/` e indica el puerto concreto en `SERIAL_DEVICE`. Instala el servicio en `/etc/systemd/system/` y el archivo adicional en `/etc/systemd/system/sdr-audio.service.d/`. Después, recarga systemd y reinicia el panel.
 
 ## Lista de frecuencias
 
