@@ -2,6 +2,17 @@
 
 [English](README.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [中文](README.zh.md) · [Español](README.es.md)
 
+## Qué puede hacer
+
+Controla el Quansheng UV-K5 desde el navegador. El panel muestra la pantalla de la radio, el teclado y el nivel de señal.
+
+- **Frecuencias.** Sintoniza con un clic, ordena la lista por frecuencia o por nombre y guarda tus favoritos. El operador puede editar la lista compartida.
+- **Escaneo.** Recorre la lista hasta el primer canal en el que se detecte actividad. Usa el analizador de espectro y la cascada para explorar una banda.
+- **Recepción (RX).** Escucha el audio en directo y grábalo desde un navegador compatible.
+- **Transmisión (TX).** El operador puede usar el teclado y cambiar los ajustes de la radio a distancia. Con la ruta de audio de transmisión conectada y activada, mantén pulsado PTT para hablar por el micrófono del navegador. Los usuarios pueden escuchar, sintonizar desde la lista y escanearla.
+
+![Panel del operador con pantalla de radio, espectro, cascada, lista de frecuencias y botón PTT](assets/operator-panel.png)
+
 ## Equipo que hay que conectar
 
 Conecta el Quansheng UV-K5 a un ordenador con Linux mediante un adaptador USB–UART compatible de 3,3 V. Configúralo a 38 400 baudios. El UART transporta órdenes y datos de pantalla. Para escuchar, conecta la salida del altavoz de la radio a la entrada de una tarjeta de sonido ALSA con la atenuación adecuada. Para transmitir audio, conecta por separado la salida de la tarjeta a la entrada de micrófono de la radio.

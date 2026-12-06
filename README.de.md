@@ -2,6 +2,17 @@
 
 [English](README.md) · [Русский](README.ru.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [中文](README.zh.md) · [Español](README.es.md)
 
+## Funktionen
+
+Steuere das Quansheng UV-K5 im Browser. Die Oberfläche zeigt das Funkgerätedisplay, die Tastatur und die Signalstärke.
+
+- **Frequenzen.** Stelle eine Frequenz mit einem Klick ein, sortiere die Liste nach Frequenz oder Name und speichere Favoriten. Der Betreiber kann die gemeinsame Liste bearbeiten.
+- **Suchlauf.** Der Suchlauf hält am ersten Kanal mit erkannter Aktivität an. Mit Spektrumanalysator und Wasserfall kannst du einen Frequenzbereich betrachten.
+- **Empfang (RX).** Höre den Empfangston live und zeichne ihn in einem kompatiblen Browser auf.
+- **Senden (TX).** Der Betreiber kann die Funkgerätetastatur aus der Ferne bedienen und Einstellungen ändern. Wenn der Audioweg für das Senden angeschlossen und aktiviert ist, halte die PTT-Taste gedrückt und sprich ins Mikrofon des Browsers. Nutzer können hören, Frequenzen aus der Liste auswählen und die Liste scannen.
+
+![Bedienoberfläche mit Funkgerätedisplay, Spektrum, Wasserfall, Frequenzliste und PTT-Taste](assets/operator-panel.png)
+
 ## Geräte anschließen
 
 Verbinde das Quansheng UV-K5 mit einem Linux-Rechner. Verwende einen passenden USB–UART-Adapter mit 3,3-V-Logik und 38 400 Baud. Über UART laufen Befehle und Anzeigedaten. Für den Empfang verbindest du den Lautsprecherausgang über eine passende Dämpfung mit dem Eingang einer ALSA-Soundkarte. Für Sendeaudio führst du ein separates Kabel vom Soundkartenausgang zum Mikrofoneingang des Funkgeräts.
