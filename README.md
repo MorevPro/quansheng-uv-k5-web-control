@@ -23,30 +23,68 @@ The radio runs [Quansheng Dock firmware](https://github.com/nicsure/quansheng-do
 
 ```mermaid
 flowchart LR
-    host["Linux computer"]
-    uart["USB–UART adapter<br/>3.3 V logic, 38,400 baud"]
-    audio["USB sound card"]
-    ground(("Common ground"))
-
-    subgraph radio["Quansheng UV-K5"]
-        serialRx["3.5 mm sleeve · UART RX"]
-        serialTx["2.5 mm ring · UART TX"]
-        speaker["2.5 mm tip · speaker out"]
-        mic["3.5 mm ring · microphone in"]
-        radioGround["2.5 mm sleeve · GND"]
+    subgraph TVBOX["Linux"]
+        direction TB
+        TVC["USB: commands"]
+        TVA["USB: audio"]
     end
-
-    host <-->|USB| uart
-    host <-->|USB| audio
-    uart -->|TXD| serialRx
-    serialTx -->|RXD| uart
-    speaker --> rxPath["Receive audio<br/>Attenuator and DC blocking capacitor"]
-    rxPath -->|Line or mic input| audio
-    audio -->|One output channel| txPath["Optional transmit audio<br/>Attenuator and DC blocking capacitor"]
-    txPath --> mic
-    uart ---|GND| ground
-    audio ---|Audio GND| ground
-    radioGround --- ground
+    subgraph MEGA["USB UART (Arduino Mega 2560)"]
+        direction TB
+        MU["USB"]
+        MT["D18 / TX1 — 5 V"]
+        MR["D19 / RX1"]
+        MG["GND"]
+    end
+    subgraph CARD["USB sound card"]
+        direction TB
+        SU["USB"]
+        OT["3.5 mm OUT: TIP / L"]
+        OR["OUT: RING / R — leave open"]
+        OG["OUT: SLEEVE / GND"]
+        MI["MIC IN: TIP / signal — check sound card (input TIP and RING may be joined)"]
+        MG2["MIC IN: SLEEVE / GND"]
+    end
+    subgraph RADIO["Quansheng UV-K5"]
+        direction TB
+        subgraph J35["3.5 mm plug"]
+            direction TB
+            T35["TIP — leave open"]
+            R35["RING — MIC IN / TX audio"]
+            S35["SLEEVE — UART RX, not ground"]
+        end
+        subgraph J25["2.5 mm plug"]
+            direction TB
+            T25["TIP — speaker out / RX audio"]
+            R25["RING — UART TX"]
+            S25["SLEEVE — GND"]
+        end
+    end
+    R1["R1: 1 kΩ (?)"]
+    U(("U ≈ 3.3 V (?)"))
+    R2["R2: 2 kΩ (?)"]
+    R3["R3: 47 kΩ"]
+    C1["C1: 47 µF, positive terminal toward the radio"]
+    R4["R4: 47 kΩ"]
+    C2["C2: 1–10 µF non-polarized or 47 µF with polarity checked"]
+    G(("Common GND"))
+    TVC ---|01| MU
+    TVA ---|02| SU
+    MT ---|03| R1
+    R1 ---|04| U
+    U ---|05| S35
+    U ---|06| R2
+    R2 ---|07| G
+    R25 ---|08| MR
+    OT ---|09| R3
+    R3 ---|10| C1
+    C1 ---|11| R35
+    T25 ---|12| R4
+    R4 ---|13| C2
+    C2 ---|14| MI
+    OG ---|15| G
+    MG2 ---|16| G
+    MG ---|17| G
+    S25 ---|18| G
 ```
 
 Leave the adapter’s power pin and the radio’s 3.5 mm tip open. The 3.5 mm sleeve carries UART RX. The common ground is the 2.5 mm sleeve. Check the sound card’s input pinout and start with low audio levels.

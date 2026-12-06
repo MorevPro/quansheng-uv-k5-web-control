@@ -23,30 +23,68 @@ Installez le [micrologiciel Quansheng Dock](https://github.com/nicsure/quansheng
 
 ```mermaid
 flowchart LR
-    host["Ordinateur sous Linux"]
-    uart["Adaptateur USB–UART<br/>Logique 3,3 V, 38 400 bauds"]
-    audio["Carte son USB"]
-    ground(("Masse commune"))
-
-    subgraph radio["Quansheng UV-K5"]
-        serialRx["Manchon 3,5 mm · UART RX"]
-        serialTx["Bague 2,5 mm · UART TX"]
-        speaker["Pointe 2,5 mm · sortie haut-parleur"]
-        mic["Bague 3,5 mm · entrée microphone"]
-        radioGround["Manchon 2,5 mm · GND"]
+    subgraph TVBOX["Linux"]
+        direction TB
+        TVC["USB : commandes"]
+        TVA["USB : audio"]
     end
-
-    host <-->|USB| uart
-    host <-->|USB| audio
-    uart -->|TXD| serialRx
-    serialTx -->|RXD| uart
-    speaker --> rxPath["Audio reçu<br/>Atténuateur et condensateur de liaison"]
-    rxPath -->|Entrée ligne ou micro| audio
-    audio -->|Un canal de sortie| txPath["Audio d’émission facultatif<br/>Atténuateur et condensateur de liaison"]
-    txPath --> mic
-    uart ---|GND| ground
-    audio ---|Masse audio| ground
-    radioGround --- ground
+    subgraph MEGA["USB UART (Arduino Mega 2560)"]
+        direction TB
+        MU["USB"]
+        MT["D18 / TX1 — 5 V"]
+        MR["D19 / RX1"]
+        MG["GND"]
+    end
+    subgraph CARD["Carte son USB"]
+        direction TB
+        SU["USB"]
+        OT["Sortie 3,5 mm : TIP / L"]
+        OR["Sortie : RING / R — laisser libre"]
+        OG["OUT: SLEEVE / GND"]
+        MI["Entrée micro : TIP / signal — vérifier la carte (TIP et RING de l’entrée peuvent être reliés)"]
+        MG2["MIC IN: SLEEVE / GND"]
+    end
+    subgraph RADIO["Quansheng UV-K5"]
+        direction TB
+        subgraph J35["Fiche 3,5 mm"]
+            direction TB
+            T35["TIP — laisser libre"]
+            R35["RING — entrée micro / audio TX"]
+            S35["SLEEVE — UART RX, pas la masse"]
+        end
+        subgraph J25["Fiche 2,5 mm"]
+            direction TB
+            T25["TIP — sortie haut-parleur / audio RX"]
+            R25["RING — UART TX"]
+            S25["SLEEVE — GND"]
+        end
+    end
+    R1["R1 : 1 kΩ (?)"]
+    U(("U ≈ 3,3 V (?)"))
+    R2["R2 : 2 kΩ (?)"]
+    R3["R3 : 47 kΩ"]
+    C1["C1 : 47 µF, borne positive côté radio"]
+    R4["R4 : 47 kΩ"]
+    C2["C2 : 1–10 µF non polarisé ou 47 µF avec vérification de la polarité"]
+    G(("Masse commune (GND)"))
+    TVC ---|01| MU
+    TVA ---|02| SU
+    MT ---|03| R1
+    R1 ---|04| U
+    U ---|05| S35
+    U ---|06| R2
+    R2 ---|07| G
+    R25 ---|08| MR
+    OT ---|09| R3
+    R3 ---|10| C1
+    C1 ---|11| R35
+    T25 ---|12| R4
+    R4 ---|13| C2
+    C2 ---|14| MI
+    OG ---|15| G
+    MG2 ---|16| G
+    MG ---|17| G
+    S25 ---|18| G
 ```
 
 Laissez la broche d’alimentation de l’adaptateur et la pointe du connecteur 3,5 mm de la radio libres. Le manchon du connecteur 3,5 mm correspond à UART RX. La masse commune se trouve sur le manchon du connecteur 2,5 mm. Vérifiez le brochage de l’entrée de la carte son et commencez avec des niveaux audio faibles.

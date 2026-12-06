@@ -23,30 +23,68 @@
 
 ```mermaid
 flowchart LR
-    host["Linux 电脑"]
-    uart["USB 转 UART 适配器<br/>3.3 V 逻辑电平，38 400 波特"]
-    audio["USB 声卡"]
-    ground(("公共地"))
-
-    subgraph radio["Quansheng UV-K5"]
-        serialRx["3.5 mm 插头套筒 · UART RX"]
-        serialTx["2.5 mm 插头环 · UART TX"]
-        speaker["2.5 mm 插头尖端 · 扬声器输出"]
-        mic["3.5 mm 插头环 · 麦克风输入"]
-        radioGround["2.5 mm 插头套筒 · GND"]
+    subgraph TVBOX["Linux"]
+        direction TB
+        TVC["USB：控制指令"]
+        TVA["USB：音频"]
     end
-
-    host <-->|USB| uart
-    host <-->|USB| audio
-    uart -->|TXD| serialRx
-    serialTx -->|RXD| uart
-    speaker --> rxPath["接收音频<br/>衰减器和隔直电容"]
-    rxPath -->|线路或麦克风输入| audio
-    audio -->|一个输出声道| txPath["可选发射音频<br/>衰减器和隔直电容"]
-    txPath --> mic
-    uart ---|GND| ground
-    audio ---|音频地| ground
-    radioGround --- ground
+    subgraph MEGA["USB UART (Arduino Mega 2560)"]
+        direction TB
+        MU["USB"]
+        MT["D18 / TX1 — 5 V"]
+        MR["D19 / RX1"]
+        MG["GND"]
+    end
+    subgraph CARD["USB 声卡"]
+        direction TB
+        SU["USB"]
+        OT["3.5 mm 输出：TIP / L"]
+        OR["输出：RING / R，保持悬空"]
+        OG["OUT: SLEEVE / GND"]
+        MI["麦克风输入：TIP / 信号，请核对声卡（输入端 TIP 和 RING 可以并接）"]
+        MG2["MIC IN: SLEEVE / GND"]
+    end
+    subgraph RADIO["Quansheng UV-K5"]
+        direction TB
+        subgraph J35["3.5 mm 插头"]
+            direction TB
+            T35["TIP：保持悬空"]
+            R35["RING — 麦克风输入 / 发射音频"]
+            S35["SLEEVE — UART RX，不是地线"]
+        end
+        subgraph J25["2.5 mm 插头"]
+            direction TB
+            T25["TIP — 扬声器输出 / 接收音频"]
+            R25["RING — UART TX"]
+            S25["SLEEVE — GND"]
+        end
+    end
+    R1["R1：1 kΩ（？）"]
+    U(("U ≈ 3.3 V（？）"))
+    R2["R2：2 kΩ（？）"]
+    R3["R3：47 kΩ"]
+    C1["C1：47 µF，正极接电台侧"]
+    R4["R4：47 kΩ"]
+    C2["C2：1–10 µF 无极性电容，或使用 47 µF 并确认极性"]
+    G(("公共地 (GND)"))
+    TVC ---|01| MU
+    TVA ---|02| SU
+    MT ---|03| R1
+    R1 ---|04| U
+    U ---|05| S35
+    U ---|06| R2
+    R2 ---|07| G
+    R25 ---|08| MR
+    OT ---|09| R3
+    R3 ---|10| C1
+    C1 ---|11| R35
+    T25 ---|12| R4
+    R4 ---|13| C2
+    C2 ---|14| MI
+    OG ---|15| G
+    MG2 ---|16| G
+    MG ---|17| G
+    S25 ---|18| G
 ```
 
 适配器的电源引脚和电台 3.5 mm 插头的尖端保持悬空。3.5 mm 插头的套筒接 UART RX，2.5 mm 插头的套筒是公共地。请核对声卡输入的引脚定义，并从较低的音频电平开始。

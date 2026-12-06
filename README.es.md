@@ -23,30 +23,68 @@ Instala el [firmware Quansheng Dock](https://github.com/nicsure/quansheng-dock-f
 
 ```mermaid
 flowchart LR
-    host["Ordenador con Linux"]
-    uart["Adaptador USB–UART<br/>Lógica de 3,3 V, 38 400 baudios"]
-    audio["Tarjeta de sonido USB"]
-    ground(("Masa común"))
-
-    subgraph radio["Quansheng UV-K5"]
-        serialRx["Base de 3,5 mm · UART RX"]
-        serialTx["Anillo de 2,5 mm · UART TX"]
-        speaker["Punta de 2,5 mm · salida de altavoz"]
-        mic["Anillo de 3,5 mm · entrada de micrófono"]
-        radioGround["Base de 2,5 mm · GND"]
+    subgraph TVBOX["Linux"]
+        direction TB
+        TVC["USB: órdenes"]
+        TVA["USB: audio"]
     end
-
-    host <-->|USB| uart
-    host <-->|USB| audio
-    uart -->|TXD| serialRx
-    serialTx -->|RXD| uart
-    speaker --> rxPath["Audio de recepción<br/>Atenuador y condensador de acoplamiento"]
-    rxPath -->|Entrada de línea o micrófono| audio
-    audio -->|Un canal de salida| txPath["Audio de transmisión opcional<br/>Atenuador y condensador de acoplamiento"]
-    txPath --> mic
-    uart ---|GND| ground
-    audio ---|Masa de audio| ground
-    radioGround --- ground
+    subgraph MEGA["USB UART (Arduino Mega 2560)"]
+        direction TB
+        MU["USB"]
+        MT["D18 / TX1 — 5 V"]
+        MR["D19 / RX1"]
+        MG["GND"]
+    end
+    subgraph CARD["Tarjeta de sonido USB"]
+        direction TB
+        SU["USB"]
+        OT["Salida de 3,5 mm: TIP / L"]
+        OR["Salida: RING / R — dejar sin conectar"]
+        OG["OUT: SLEEVE / GND"]
+        MI["Entrada de micrófono: TIP / señal — verificar la tarjeta (se pueden unir TIP y RING de la entrada)"]
+        MG2["MIC IN: SLEEVE / GND"]
+    end
+    subgraph RADIO["Quansheng UV-K5"]
+        direction TB
+        subgraph J35["Conector de 3,5 mm"]
+            direction TB
+            T35["TIP — dejar sin conectar"]
+            R35["RING — entrada de micrófono / audio TX"]
+            S35["SLEEVE — UART RX, no es masa"]
+        end
+        subgraph J25["Conector de 2,5 mm"]
+            direction TB
+            T25["TIP — salida de altavoz / audio RX"]
+            R25["RING — UART TX"]
+            S25["SLEEVE — GND"]
+        end
+    end
+    R1["R1: 1 kΩ (?)"]
+    U(("U ≈ 3,3 V (?)"))
+    R2["R2: 2 kΩ (?)"]
+    R3["R3: 47 kΩ"]
+    C1["C1: 47 µF, terminal positivo hacia la radio"]
+    R4["R4: 47 kΩ"]
+    C2["C2: 1–10 µF no polarizado o 47 µF previa comprobación de la polaridad"]
+    G(("Masa común (GND)"))
+    TVC ---|01| MU
+    TVA ---|02| SU
+    MT ---|03| R1
+    R1 ---|04| U
+    U ---|05| S35
+    U ---|06| R2
+    R2 ---|07| G
+    R25 ---|08| MR
+    OT ---|09| R3
+    R3 ---|10| C1
+    C1 ---|11| R35
+    T25 ---|12| R4
+    R4 ---|13| C2
+    C2 ---|14| MI
+    OG ---|15| G
+    MG2 ---|16| G
+    MG ---|17| G
+    S25 ---|18| G
 ```
 
 Deja sin conectar el pin de alimentación del adaptador y la punta del conector de 3,5 mm de la radio. La base del conector de 3,5 mm lleva UART RX. La masa común está en la base del conector de 2,5 mm. Comprueba los contactos de la entrada de la tarjeta de sonido y empieza con un nivel de audio bajo.

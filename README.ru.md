@@ -23,30 +23,68 @@
 
 ```mermaid
 flowchart LR
-    host["Компьютер с Linux"]
-    uart["Адаптер USB–UART<br/>Логика 3,3 В, 38 400 бод"]
-    audio["USB-звуковая карта"]
-    ground(("Общая земля"))
-
-    subgraph radio["Quansheng UV-K5"]
-        serialRx["Основание штекера 3,5 мм · UART RX"]
-        serialTx["Средний контакт 2,5 мм · UART TX"]
-        speaker["Кончик штекера 2,5 мм · выход динамика"]
-        mic["Средний контакт 3,5 мм · вход микрофона"]
-        radioGround["Основание штекера 2,5 мм · GND"]
+    subgraph TVBOX["Linux"]
+        direction TB
+        TVC["USB: команды"]
+        TVA["USB: звук"]
     end
-
-    host <-->|USB| uart
-    host <-->|USB| audio
-    uart -->|TXD| serialRx
-    serialTx -->|RXD| uart
-    speaker --> rxPath["Приёмный звук<br/>Аттенюатор и разделительный конденсатор"]
-    rxPath -->|Линейный или микрофонный вход| audio
-    audio -->|Один канал выхода| txPath["Звук на передачу, опционально<br/>Аттенюатор и разделительный конденсатор"]
-    txPath --> mic
-    uart ---|GND| ground
-    audio ---|Земля звуковой карты| ground
-    radioGround --- ground
+    subgraph MEGA["USB UART (Arduino Mega 2560)"]
+        direction TB
+        MU["USB"]
+        MT["D18 / TX1 — 5 В"]
+        MR["D19 / RX1"]
+        MG["GND"]
+    end
+    subgraph CARD["USB-звуковая карта"]
+        direction TB
+        SU["USB"]
+        OT["OUT 3,5 мм: TIP / L"]
+        OR["OUT: RING / R — не подключать"]
+        OG["OUT: SLEEVE / GND"]
+        MI["MIC IN: TIP / сигнал — сверить с картой (входные TIP и RING можно объединить)"]
+        MG2["MIC IN: SLEEVE / GND"]
+    end
+    subgraph RADIO["Quansheng UV-K5"]
+        direction TB
+        subgraph J35["Штекер 3,5 мм"]
+            direction TB
+            T35["TIP — не подключать"]
+            R35["RING — MIC IN / звук TX"]
+            S35["SLEEVE — UART RX, не земля"]
+        end
+        subgraph J25["Штекер 2,5 мм"]
+            direction TB
+            T25["TIP — SPK OUT / звук RX"]
+            R25["RING — UART TX"]
+            S25["SLEEVE — GND"]
+        end
+    end
+    R1["R1: 1 кОм (?)"]
+    U(("U ≈ 3,3 В (?)"))
+    R2["R2: 2 кОм (?)"]
+    R3["R3: 47 кОм"]
+    C1["C1: 47 мкФ, плюс к рации"]
+    R4["R4: 47 кОм"]
+    C2["C2: неполярный 1–10 мкФ или 47 мкФ с проверкой полярности"]
+    G(("Общая GND"))
+    TVC ---|01| MU
+    TVA ---|02| SU
+    MT ---|03| R1
+    R1 ---|04| U
+    U ---|05| S35
+    U ---|06| R2
+    R2 ---|07| G
+    R25 ---|08| MR
+    OT ---|09| R3
+    R3 ---|10| C1
+    C1 ---|11| R35
+    T25 ---|12| R4
+    R4 ---|13| C2
+    C2 ---|14| MI
+    OG ---|15| G
+    MG2 ---|16| G
+    MG ---|17| G
+    S25 ---|18| G
 ```
 
 Оставьте контакт питания адаптера и кончик штекера 3,5 мм рации неподключёнными. На основании штекера 3,5 мм находится UART RX. Общая земля находится на основании штекера 2,5 мм. Проверьте распиновку входа звуковой карты и начните с низкого уровня звука.

@@ -23,30 +23,68 @@ Installiere die [Quansheng-Dock-Firmware](https://github.com/nicsure/quansheng-d
 
 ```mermaid
 flowchart LR
-    host["Linux-Rechner"]
-    uart["USB–UART-Adapter<br/>3,3-V-Logik, 38 400 Baud"]
-    audio["USB-Soundkarte"]
-    ground(("Gemeinsame Masse"))
-
-    subgraph radio["Quansheng UV-K5"]
-        serialRx["3,5-mm-Schaft · UART RX"]
-        serialTx["2,5-mm-Ring · UART TX"]
-        speaker["2,5-mm-Spitze · Lautsprecherausgang"]
-        mic["3,5-mm-Ring · Mikrofoneingang"]
-        radioGround["2,5-mm-Schaft · GND"]
+    subgraph TVBOX["Linux"]
+        direction TB
+        TVC["USB: Befehle"]
+        TVA["USB: Audio"]
     end
-
-    host <-->|USB| uart
-    host <-->|USB| audio
-    uart -->|TXD| serialRx
-    serialTx -->|RXD| uart
-    speaker --> rxPath["Empfangston<br/>Dämpfung und Koppelkondensator"]
-    rxPath -->|Line- oder Mikrofoneingang| audio
-    audio -->|Ein Ausgangskanal| txPath["Optionales Sendeaudio<br/>Dämpfung und Koppelkondensator"]
-    txPath --> mic
-    uart ---|GND| ground
-    audio ---|Audiomasse| ground
-    radioGround --- ground
+    subgraph MEGA["USB UART (Arduino Mega 2560)"]
+        direction TB
+        MU["USB"]
+        MT["D18 / TX1 — 5 V"]
+        MR["D19 / RX1"]
+        MG["GND"]
+    end
+    subgraph CARD["USB-Soundkarte"]
+        direction TB
+        SU["USB"]
+        OT["3,5-mm-Ausgang: TIP / L"]
+        OR["Ausgang: RING / R — offen lassen"]
+        OG["OUT: SLEEVE / GND"]
+        MI["Mikrofoneingang: TIP / Signal — Soundkarte prüfen (TIP und RING am Eingang können verbunden werden)"]
+        MG2["MIC IN: SLEEVE / GND"]
+    end
+    subgraph RADIO["Quansheng UV-K5"]
+        direction TB
+        subgraph J35["3,5-mm-Stecker"]
+            direction TB
+            T35["TIP — offen lassen"]
+            R35["RING — Mikrofoneingang / Sendeaudio"]
+            S35["SLEEVE — UART RX, keine Masse"]
+        end
+        subgraph J25["2,5-mm-Stecker"]
+            direction TB
+            T25["TIP — Lautsprecherausgang / Empfangsaudio"]
+            R25["RING — UART TX"]
+            S25["SLEEVE — GND"]
+        end
+    end
+    R1["R1: 1 kΩ (?)"]
+    U(("U ≈ 3,3 V (?)"))
+    R2["R2: 2 kΩ (?)"]
+    R3["R3: 47 kΩ"]
+    C1["C1: 47 µF, Pluspol zum Funkgerät"]
+    R4["R4: 47 kΩ"]
+    C2["C2: 1–10 µF ungepolt oder 47 µF mit geprüfter Polarität"]
+    G(("Gemeinsame Masse (GND)"))
+    TVC ---|01| MU
+    TVA ---|02| SU
+    MT ---|03| R1
+    R1 ---|04| U
+    U ---|05| S35
+    U ---|06| R2
+    R2 ---|07| G
+    R25 ---|08| MR
+    OT ---|09| R3
+    R3 ---|10| C1
+    C1 ---|11| R35
+    T25 ---|12| R4
+    R4 ---|13| C2
+    C2 ---|14| MI
+    OG ---|15| G
+    MG2 ---|16| G
+    MG ---|17| G
+    S25 ---|18| G
 ```
 
 Lass den Stromversorgungspin des Adapters und die 3,5-mm-Spitze des Funkgeräts frei. Am 3,5-mm-Schaft liegt UART RX an. Die gemeinsame Masse liegt am 2,5-mm-Schaft. Prüfe die Pinbelegung des Soundkarteneingangs und beginne mit niedrigen Audiopegeln.
