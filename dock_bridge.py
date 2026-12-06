@@ -10,6 +10,7 @@ import base64
 from collections import deque
 import json
 import hashlib
+from glob import glob
 import os
 import select
 import signal
@@ -44,16 +45,20 @@ def frame(command, payload=b""):
 
 def serial_open(path):
     fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
-    attrs = termios.tcgetattr(fd)
-    attrs[0] = 0
-    attrs[1] = 0
-    attrs[2] = termios.CS8 | termios.CLOCAL | termios.CREAD
-    attrs[3] = 0
-    attrs[4] = termios.B38400
-    attrs[5] = termios.B38400
-    attrs[6][termios.VMIN] = 0
-    attrs[6][termios.VTIME] = 0
-    termios.tcsetattr(fd, termios.TCSANOW, attrs)
+    try:
+        attrs = termios.tcgetattr(fd)
+        attrs[0] = 0
+        attrs[1] = 0
+        attrs[2] = termios.CS8 | termios.CLOCAL | termios.CREAD
+        attrs[3] = 0
+        attrs[4] = termios.B38400
+        attrs[5] = termios.B38400
+        attrs[6][termios.VMIN] = 0
+        attrs[6][termios.VTIME] = 0
+        termios.tcsetattr(fd, termios.TCSANOW, attrs)
+    except (OSError, termios.error):
+        os.close(fd)
+        raise
     return fd
 
 
@@ -117,7 +122,7 @@ def parse_buffer(buf, snapshot, sweep=None):
                 snapshot["screen"] = {k: v for k, v in snapshot["screen"].items()
                                       if not x <= v["row"] <= row}
             elif kind == 6:
-                snapshot["mode"] = "TX" if x & 1 else "RX" if x & 2 else "idle"
+                snapshot["mode"] = "TX" if x & 1 else "RX" if x & 2 else "ожидание"
                 snapshot["battery_v"] = round(min(length * 0.04, 8.4), 2)
             elif kind == 7:
                 snapshot["cursor"] = {"row": x, "active": bool(row)}
@@ -163,11 +168,17 @@ def parse_buffer(buf, snapshot, sweep=None):
     return changed
 
 
+def usb_serial_ports():
+    return glob("/dev/ttyUSB[0-9]*") + glob("/dev/ttyACM[0-9]*")
+
+
 def main(path):
     qdnh_host = os.environ.get("QDNH_HOST")
     qdnh_port = int(os.environ.get("QDNH_PORT", "18823"))
     qdnh_password = os.environ.get("CONTROL_PASSWORD", "")
-    snapshot = {"online": False, "device": path, "firmware": None, "mode": None,
+    auto_detect = path == "auto" and not qdnh_host
+    snapshot = {"online": False, "transport_connected": False, "multiple_serial_ports": False,
+                "device": None, "firmware": None, "mode": None,
                 "battery_v": None, "signal": None, "cursor": None, "screen": {},
                 "screen_b64": None, "last_seen": None,
                 "spectrum": {"active": False, "center_mhz": 145.5, "span_mhz": 1.0,
@@ -197,9 +208,18 @@ def main(path):
     signal.signal(signal.SIGINT, stop_on_signal)
     while True:
         if fd is None:
+            device = path
+            if auto_detect:
+                candidates = usb_serial_ports()
+                snapshot["multiple_serial_ports"] = len(candidates) > 1
+                if len(candidates) != 1:
+                    emit(snapshot)
+                    time.sleep(2)
+                    continue
+                device = candidates[0]
             try:
                 fd = (qdnh_open(qdnh_host, qdnh_port, qdnh_password)
-                      if qdnh_host else serial_open(path))
+                      if qdnh_host else serial_open(device))
                 buf.clear()
                 # QuanshengDock performs this harmless wake/redraw key cycle
                 # before requesting the screen (Comms.OpenPortLoop).
@@ -209,8 +229,15 @@ def main(path):
                 os.write(fd, frame(0x0514, bytes.fromhex("6a 39 57 64")))
                 os.write(fd, frame(0x0803))
                 next_poll = time.monotonic() + 2
-            except (OSError, ConnectionError):
+                snapshot["device"] = device
+                snapshot["transport_connected"] = True
+                emit(snapshot)
+            except (OSError, termios.error):
+                if fd is not None:
+                    os.close(fd)
+                    fd = None
                 snapshot["online"] = False
+                snapshot["transport_connected"] = False
                 emit(snapshot)
                 time.sleep(2)
                 continue
@@ -295,7 +322,7 @@ def main(path):
                             emit(snapshot)
                     elif isinstance(command, dict) and "tune_mhz" in command:
                         frequency = command["tune_mhz"]
-                        if (snapshot["spectrum"]["active"] and not ptt_active
+                        if (not ptt_active
                                 and isinstance(frequency, (int, float)) and not isinstance(frequency, bool)
                                 and 50 <= frequency <= 600):
                             frequency = round(frequency * 100000) / 100000
@@ -348,9 +375,15 @@ def main(path):
             os.close(fd)
             fd = None
             snapshot["online"] = False
+            snapshot["transport_connected"] = False
+            snapshot["device"] = None
+            snapshot["screen_b64"] = None
+            pending_keys.clear()
+            release_at = None
+            ptt_active = False
             snapshot["spectrum"]["active"] = False
             emit(snapshot)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "/dev/ttyACM0")
+    main(sys.argv[1] if len(sys.argv) > 1 else "auto")

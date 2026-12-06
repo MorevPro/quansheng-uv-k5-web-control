@@ -1,8 +1,6 @@
 [Unit]
 Description=Quansheng UV-K5 web control and audio
-Requires=qdnh.service
-After=network-online.target qdnh.service
-Wants=network-online.target
+After=network.target
 
 [Service]
 Type=simple
@@ -11,16 +9,12 @@ Group=sdr-audio
 SupplementaryGroups=audio dialout
 WorkingDirectory=/opt/sdr-audio
 EnvironmentFile=/etc/sdr-control.env
-Environment=PORT=8090
-Environment=QDNH_HOST=127.0.0.1
-Environment=QDNH_PORT=18823
 ExecStart=/usr/bin/node /opt/sdr-audio/audio-server.mjs
 Restart=always
 RestartSec=3
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
-ReadOnlyPaths=/dev/snd
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 
 [Install]
