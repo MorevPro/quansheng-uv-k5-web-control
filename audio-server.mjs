@@ -4,6 +4,7 @@ import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ScanAI } from './scan-ai.mjs';
 
 const port = Number(process.env.PORT || 8090);
 const device = process.env.ALSA_DEVICE || 'hw:CARD=Device,DEV=0';
@@ -37,6 +38,18 @@ const stateDirectory = process.env.STATE_DIRECTORY || '/var/lib/sdr-audio';
 const presetsPath = join(stateDirectory, 'frequencies.json');
 let presets = JSON.parse(readFileSync(existsSync(presetsPath) ? presetsPath
   : new URL('./frequency-presets.json', import.meta.url), 'utf8'));
+const scanAI = new ScanAI({
+  stateDirectory,
+  port: k5Viewer ? 0 : Number(process.env.SCAN_AI_PORT || 0),
+  minimumConfidence: Number(process.env.SCAN_AI_MIN_CONFIDENCE || 0.75),
+  connection: () => ({ radio, bridge, audioReady, pcmStream: encoder?.stdio[3] }),
+  publish: publishRadio,
+});
+await scanAI.load();
+
+function withPopularity(preset) {
+  return { ...preset, popularity: scanAI.popularity(preset.frequency_mhz) };
+}
 
 function savePresets(next) {
   const temp = `${presetsPath}.tmp`;
@@ -59,13 +72,15 @@ function handlePresetRequest(request, response, pathname, role) {
   }).end(JSON.stringify(data));
   if (!role) { json(401, { error: 'Требуется вход' }); return; }
   const selecting = pathname === '/api/radio/presets/select';
-  const scanning = pathname === '/api/radio/presets/scan';
-  if (!selecting && !scanning && request.method === 'GET') { json(200, presets); return; }
+  const ai = pathname === '/api/radio/presets/scan-ai';
+  const scanning = ai || pathname === '/api/radio/presets/scan';
+  if (!selecting && !scanning && request.method === 'GET') { json(200, presets.map(withPopularity)); return; }
   if (request.method !== 'POST' || request.headers['x-sdr-control'] !== '1'
       || request.headers['content-type'] !== 'application/json') {
     json(400, { error: 'Некорректный запрос' }); return;
   }
   if (!selecting && !scanning && role !== 'operator') { json(403, { error: 'Справочник меняет оператор' }); return; }
+  if (ai && role !== 'operator') { json(403, { error: 'Scan AI управляет оператор' }); return; }
   if (k5Viewer && (selecting || scanning)) {
     json(409, { error: 'F4HWN v4.3 поддерживает только просмотр экрана через K5Viewer' });
     return;
@@ -82,6 +97,13 @@ function handlePresetRequest(request, response, pathname, role) {
       json(400, { error: 'Некорректный запрос' }); return;
     }
     if (scanning) {
+      if (ai && input.action === 'stop') {
+        scanAI.stop();
+        json(202, scanAI.status);
+        return;
+      }
+      if (scanAI.status.active) { json(409, { error: 'Работает Scan AI' }); return; }
+      if (ai && !scanAI.enabled) { json(503, { error: 'Scan AI не настроен' }); return; }
       if (!radio.online || !bridge?.stdin.writable) { json(503, { error: 'Рация недоступна' }); return; }
       if (input.action === 'stop' && radio.channel_scan?.active) {
         bridge.stdin.write(JSON.stringify({ channel_scan_stop: true }) + '\n');
@@ -91,17 +113,19 @@ function handlePresetRequest(request, response, pathname, role) {
       if (input.action !== 'start' || (input.ids !== undefined && !Array.isArray(input.ids))) {
         json(400, { error: 'Некорректный запрос сканирования' }); return;
       }
-      if (txSession || radio.preset_busy) { json(409, { error: 'Рация занята' }); return; }
+      if (txSession || radio.preset_busy || (ai && radio.spectrum?.active)) { json(409, { error: 'Рация занята' }); return; }
       const order = input.ids && new Map(input.ids.map((id, index) => [id, index]));
       const included = presets.filter(preset => !order || order.has(preset.id));
       const locale = ['en', 'ru', 'fr', 'de', 'zh', 'es'].includes(input.locale) ? input.locale : 'ru';
       if (order) included.sort((a, b) => order.get(a.id) - order.get(b.id));
       else if (input.sort === 'name') included.sort((a, b) => a.name.localeCompare(b.name, locale, { numeric: true }));
       else if (input.sort === 'frequency') included.sort((a, b) => a.frequency_mhz - b.frequency_mhz);
+      else if (input.sort === 'popularity') included.sort((a, b) =>
+        scanAI.popularity(b.frequency_mhz) - scanAI.popularity(a.frequency_mhz) || a.frequency_mhz - b.frequency_mhz);
       let start = included.findIndex(preset => preset.id === input.start_id);
       if (start < 0) start = included.findIndex(preset => preset.id === radio.current_preset_id);
       const startId = included[start]?.id;
-      const resume = startId && startId === radio.resume_after_preset_id && included.length > 1;
+      const resume = !ai && startId && startId === radio.resume_after_preset_id && included.length > 1;
       const ordered = start < 0 ? included : [
         ...included.slice(start + (resume ? 1 : 0)),
         ...included.slice(0, start),
@@ -114,6 +138,11 @@ function handlePresetRequest(request, response, pathname, role) {
         channels.push([preset.id, preset.frequency_mhz, preset.mode]);
       }
       if (!channels.length) { json(400, { error: 'В списке нет частот' }); return; }
+      if (ai) {
+        scanAI.start(channels);
+        json(202, scanAI.status);
+        return;
+      }
       const run = randomUUID();
       radio.preset_busy = true;
       radio.channel_scan = { run, active: true, checked: 0, total: channels.length, current: channels[0][0] };
@@ -124,6 +153,7 @@ function handlePresetRequest(request, response, pathname, role) {
     }
     const index = presets.findIndex(preset => preset.id === input.id);
     if (selecting) {
+      if (scanAI.status.active) { json(409, { error: 'Работает Scan AI' }); return; }
       if (index < 0) { json(404, { error: 'Частота удалена из справочника' }); return; }
       if (!radio.online || !bridge?.stdin.writable) { json(503, { error: 'Рация недоступна' }); return; }
       if (txSession || (radio.preset_busy && !radio.channel_scan?.active)) { json(409, { error: 'Рация занята' }); return; }
@@ -131,7 +161,7 @@ function handlePresetRequest(request, response, pathname, role) {
       radio.preset_busy = true;
       bridge.stdin.write(JSON.stringify({ preset_mhz: preset.frequency_mhz, modulation: preset.mode, preset_id: preset.id }) + '\n');
       publishRadio();
-      json(202, preset);
+      json(202, withPopularity(preset));
       return;
     }
     const { action, frequency_mhz, mode } = input;
@@ -160,7 +190,7 @@ function handlePresetRequest(request, response, pathname, role) {
       json(500, { error: 'Не удалось сохранить справочник' });
       return;
     }
-    json(200, presets);
+    json(200, presets.map(withPopularity));
   });
 }
 
@@ -253,7 +283,17 @@ function requestRole(request) {
 }
 
 function radioState(role) {
-  return { ...radio, screen_only: k5Viewer, audio_ready: audioReady, tx_enabled: role === 'operator' && txAvailable(), tx_active: Boolean(txSession) };
+  const state = { ...radio, screen_only: k5Viewer, audio_ready: audioReady,
+    tx_enabled: role === 'operator' && txAvailable(), tx_active: Boolean(txSession),
+    scan_ai_enabled: scanAI.enabled, scan_ai: { ...scanAI.status, pending: scanAI.pending.length,
+      processing: Boolean(scanAI.processing), workerError: scanAI.workerError },
+    scan_ai_log_revision: scanAI.logRevision, popularity_revision: scanAI.revision };
+  if (scanAI.status.active) {
+    state.preset_busy = true;
+    state.channel_scan = { active: false };
+    state.spectrum = { ...radio.spectrum, active: false };
+  }
+  return state;
 }
 
 function writeRadioEvent(response, event) {
@@ -295,8 +335,13 @@ function startEncoder() {
     '-f', 'alsa', '-ar', '48000', '-ac', '1', '-i', device,
     '-c:a', 'libmp3lame', '-b:a', '64k', '-ar', '48000',
     '-write_xing', '0', '-flush_packets', '1', '-f', 'mp3', 'pipe:1',
-  ], { stdio: ['ignore', 'pipe', 'inherit'] });
+    ...(scanAI.enabled ? ['-map', '0:a:0', '-af', 'aresample=16000,asetpts=N/SR/TB', '-c:a', 'pcm_s16le', '-ac', '1',
+      '-flush_packets', '1', '-f', 's16le', 'pipe:3'] : []),
+  ], { stdio: ['ignore', 'pipe', 'inherit', ...(scanAI.enabled ? ['pipe'] : [])] });
   encoder = currentEncoder;
+  encoder.stdio[3]?.on('data', chunk => {
+    if (encoder === currentEncoder) scanAI.writePCM?.(chunk);
+  });
   encoder.stdout.on('data', chunk => {
     if (!audioReady) {
       audioReady = true;
@@ -334,7 +379,14 @@ const radioCommands = ['/api/radio/key', '/api/radio/scan', '/api/radio/tune', '
 const server = http.createServer((request, response) => {
   const pathname = new URL(request.url, 'http://localhost').pathname;
   const role = requestRole(request);
-  if (pathname === '/api/radio/presets' || pathname === '/api/radio/presets/select' || pathname === '/api/radio/presets/scan') {
+  if (pathname === '/api/radio/presets/scan-ai/logs') {
+    if (!requireOperator(role, response)) return;
+    if (request.method !== 'GET') { response.writeHead(405, { Allow: 'GET' }).end(); return; }
+    response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+      .end(JSON.stringify(scanAI.history));
+    return;
+  }
+  if (['/api/radio/presets', '/api/radio/presets/select', '/api/radio/presets/scan', '/api/radio/presets/scan-ai'].includes(pathname)) {
     handlePresetRequest(request, response, pathname, role);
     return;
   }
@@ -361,7 +413,7 @@ const server = http.createServer((request, response) => {
     }
     if (pathname === '/api/radio/tx/start') {
       if (!txAvailable()) { response.writeHead(503).end('Аудиовыход недоступен'); return; }
-      if (txSession || radio.preset_busy || !radio.online || radio.spectrum?.active || !bridge?.stdin.writable) {
+      if (txSession || scanAI.status.active || radio.preset_busy || !radio.online || radio.spectrum?.active || !bridge?.stdin.writable) {
         response.writeHead(409).end(); return;
       }
       const id = startTx();
@@ -475,7 +527,7 @@ const server = http.createServer((request, response) => {
           command = { scan: 'start', center_mhz: center, span_mhz: span, bins };
         } else { response.writeHead(400).end(); return; }
         if (!radio.online || !bridge?.stdin.writable) { response.writeHead(503).end(); return; }
-        if (radio.preset_busy) { response.writeHead(409).end(); return; }
+        if (scanAI.status.active || radio.preset_busy) { response.writeHead(409).end(); return; }
         bridge.stdin.write(JSON.stringify(command) + '\n');
         response.writeHead(202).end();
       });
@@ -510,6 +562,7 @@ startBridge();
 startEncoder();
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {
   shuttingDown = true;
+  scanAI.stop();
   stopTx();
   clearTimeout(restartTimer);
   clearTimeout(bridgeTimer);

@@ -118,7 +118,7 @@ sudo useradd --system --home-dir /opt/sdr-audio --shell /usr/sbin/nologin sdr-au
 sudo install -d /opt/sdr-audio
 sudo install -m 0600 sdr-control.env.example /etc/sdr-control.env
 sudoedit /etc/sdr-control.env
-sudo install -m 0644 audio-server.mjs control.html dock_bridge.py frequency-presets.json /opt/sdr-audio/
+sudo install -m 0644 audio-server.mjs scan-ai.mjs control.html dock_bridge.py frequency-presets.json /opt/sdr-audio/
 sudo install -m 0644 sdr-audio.service /etc/systemd/system/
 sudo sync -f /opt/sdr-audio
 sudo systemctl daemon-reload

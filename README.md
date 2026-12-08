@@ -118,7 +118,7 @@ sudo useradd --system --home-dir /opt/sdr-audio --shell /usr/sbin/nologin sdr-au
 sudo install -d /opt/sdr-audio
 sudo install -m 0600 sdr-control.env.example /etc/sdr-control.env
 sudoedit /etc/sdr-control.env
-sudo install -m 0644 audio-server.mjs control.html dock_bridge.py frequency-presets.json /opt/sdr-audio/
+sudo install -m 0644 audio-server.mjs scan-ai.mjs control.html dock_bridge.py frequency-presets.json /opt/sdr-audio/
 sudo install -m 0644 sdr-audio.service /etc/systemd/system/
 sudo sync -f /opt/sdr-audio
 sudo systemctl daemon-reload
@@ -137,3 +137,17 @@ Optional QDNH setup uses [qdnh.service](qdnh.service), [start-qdnh.py](start-qdn
 ## Frequency list
 
 [frequency-presets.json](frequency-presets.json) contains starter entries for VHF, UHF and CB. It includes the numbered LPD and PMR channels in UHF and 40 CB channels in grid C. Channel names keep their original spelling. Shared edits are saved in `/var/lib/sdr-audio/frequencies.json`. The scanner stops on the first channel with detected activity.
+
+## Scan AI
+
+Install the ARM64 or x86-64 [gigastt release](https://github.com/ekhodzitsky/gigastt/releases)
+as `/usr/local/bin/gigastt`, install `sdr-gigastt.service` in
+`/etc/systemd/system/` and start it with `sudo systemctl enable --now sdr-gigastt`.
+Set `SCAN_AI_PORT=9876` in `/etc/sdr-control.env` and restart `sdr-audio`.
+Use Node.js 22 or newer and the Quansheng Dock radio protocol.
+
+The operator panel starts continuous scanning with **Scan AI**. It captures
+60 seconds on a detected frequency and immediately resumes scanning while
+local GigaAM processes the clip. The transcript panel shows timestamps,
+frequencies, confidence and points. Logs persist as per-frequency JSONL
+files under `/var/lib/sdr-audio/scan-ai/`.

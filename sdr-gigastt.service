@@ -1,0 +1,18 @@
+[Unit]
+Description=Local GigaAM recognition for SDR Scan AI
+After=network.target
+
+[Service]
+Type=simple
+User=sdr-audio
+Group=sdr-audio
+StateDirectory=sdr-gigastt
+ExecStart=/usr/local/bin/gigastt serve --host 127.0.0.1 --port 9876 --model-dir /var/lib/sdr-gigastt/models --model-variant rnnt --pool-size 1 --vad --vad-model-dir /var/lib/sdr-gigastt/models/vad
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
