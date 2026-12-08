@@ -27,7 +27,8 @@ const passwords = {
 };
 const sessionLifetimeMs = 12 * 60 * 60 * 1000;
 const serialDevice = process.env.SERIAL_DEVICE || 'auto';
-const qdnhHost = process.env.QDNH_HOST;
+const k5Viewer = process.env.RADIO_PROTOCOL === 'k5viewer';
+const qdnhHost = k5Viewer ? undefined : process.env.QDNH_HOST;
 const allowedKeys = new Set(['0','1','2','3','4','5','6','7','8','9','UP','DOWN','MENU','EXIT','SCAN','FN','SIDE1','SIDE2']);
 const txEnabled = process.env.TX_ENABLED === '1';
 const txDevice = process.env.TX_ALSA_DEVICE || 'hw:CARD=Device,DEV=0';
@@ -65,6 +66,10 @@ function handlePresetRequest(request, response, pathname, role) {
     json(400, { error: 'Некорректный запрос' }); return;
   }
   if (!selecting && !scanning && role !== 'operator') { json(403, { error: 'Справочник меняет оператор' }); return; }
+  if (k5Viewer && (selecting || scanning)) {
+    json(409, { error: 'F4HWN v4.3 поддерживает только просмотр экрана через K5Viewer' });
+    return;
+  }
   let body = '';
   request.on('data', chunk => {
     body += chunk;
@@ -191,7 +196,8 @@ setInterval(() => {
 }, 250).unref();
 
 function startBridge() {
-  bridge = spawn('/usr/bin/python3', [fileURLToPath(new URL('./dock_bridge.py', import.meta.url)), qdnhHost ? 'QDNH' : serialDevice], {
+  const script = k5Viewer ? './k5viewer_bridge.py' : './dock_bridge.py';
+  bridge = spawn('/usr/bin/python3', [fileURLToPath(new URL(script, import.meta.url)), qdnhHost ? 'QDNH' : serialDevice], {
     stdio: ['pipe', 'pipe', 'inherit'],
   });
   bridge.stdin.on('error', error => console.error('Radio bridge input:', error.message));
@@ -247,7 +253,7 @@ function requestRole(request) {
 }
 
 function radioState(role) {
-  return { ...radio, audio_ready: audioReady, tx_enabled: role === 'operator' && txAvailable(), tx_active: Boolean(txSession) };
+  return { ...radio, screen_only: k5Viewer, audio_ready: audioReady, tx_enabled: role === 'operator' && txAvailable(), tx_active: Boolean(txSession) };
 }
 
 function writeRadioEvent(response, event) {
@@ -280,7 +286,7 @@ function requireOperator(role, response) {
 
 function txAvailable() {
   const hardware = /^hw:CARD=([\w-]+),DEV=(\d+)$/.exec(txDevice);
-  return txEnabled && (!hardware || existsSync(`/proc/asound/${hardware[1]}/pcm${hardware[2]}p/info`));
+  return !k5Viewer && txEnabled && (!hardware || existsSync(`/proc/asound/${hardware[1]}/pcm${hardware[2]}p/info`));
 }
 
 function startEncoder() {
@@ -434,6 +440,7 @@ const server = http.createServer((request, response) => {
       if (request.headers['x-sdr-control'] !== '1' || request.headers['content-type'] !== 'application/json') {
         response.writeHead(400).end(); return;
       }
+      if (k5Viewer) { response.writeHead(409).end(); return; }
       let body = '';
       request.on('data', chunk => { body += chunk; if (body.length > 256) request.destroy(); });
       request.on('end', () => {

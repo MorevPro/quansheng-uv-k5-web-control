@@ -134,7 +134,7 @@ const buttons=[...document.querySelectorAll('button[data-key]')],centerInput=doc
 const scanStart=document.getElementById('scan-start'),scanStop=document.getElementById('scan-stop');
 const spectrum=document.getElementById('spectrum'),waterfall=document.getElementById('waterfall'),specCtx=spectrum.getContext('2d'),wfCtx=waterfall.getContext('2d');
 const ptt=document.getElementById('ptt'),rxAudio=document.getElementById('receive-audio');
-let online=false,scanning=false,txEnabled=false,lastSeq=-1,lastRange='',inputsInitialized=false,plotMode='bars',showWaterfall=true,normalize=true;
+let screenOnly=false,online=false,scanning=false,txEnabled=false,lastSeq=-1,lastRange='',inputsInitialized=false,plotMode='bars',showWaterfall=true,normalize=true;
 const soundButton = document.getElementById('receive-sound');
 const mute = document.getElementById('mute');
 rxAudio.volume = Number(document.getElementById('volume').value) / 100;
@@ -198,7 +198,7 @@ Object.assign(words.en, {
   txKey: "Transmit availability", txOperator: "PTT is available to the operator",
   txUnavailable: "Transmit audio output is unavailable", operatorRole: "Operator",
   userRole: "Viewer", connecting: "Connecting",
-  radioReady: "Connected", radioUnresponsive: "Radio is not responding",
+  radioReady: "Connected", screenOnly: "K5Viewer · display only", radioUnresponsive: "Radio is not responding",
   multipleSerial: "Multiple USB serial devices detected", noSerial: "USB serial connection unavailable",
   screenRefresh: "Updating the display", serverDown: "Server unavailable",
   transmitting: "Transmitting", requestMic: "Requesting microphone access",
@@ -233,7 +233,7 @@ Object.assign(words.ru, {
   txKey: "Доступность передачи", txOperator: "PTT доступна оператору",
   txUnavailable: "Аудиовыход передачи недоступен", operatorRole: "Оператор",
   userRole: "Наблюдатель", connecting: "Подключение",
-  radioReady: "Подключена", radioUnresponsive: "Рация не отвечает",
+  radioReady: "Подключена", screenOnly: "K5Viewer · просмотр экрана", radioUnresponsive: "Рация не отвечает",
   multipleSerial: "Обнаружено несколько USB UART", noSerial: "Нет связи с USB UART",
   screenRefresh: "Экран обновляется", serverDown: "Сервер недоступен",
   transmitting: "Передача", requestMic: "Запрос доступа к микрофону",
@@ -268,7 +268,7 @@ Object.assign(words.fr, {
   txKey: "Disponibilité de l’émission", txOperator: "Le PTT est réservé à l’opérateur",
   txUnavailable: "La sortie audio d’émission est indisponible", operatorRole: "Opérateur",
   userRole: "Observateur", connecting: "Connexion",
-  radioReady: "Connectée", radioUnresponsive: "La radio ne répond pas",
+  radioReady: "Connectée", screenOnly: "K5Viewer · écran uniquement", radioUnresponsive: "La radio ne répond pas",
   multipleSerial: "Plusieurs ports série USB détectés", noSerial: "Port série USB indisponible",
   screenRefresh: "Actualisation de l’écran", serverDown: "Serveur indisponible",
   transmitting: "Émission", requestMic: "Demande d’accès au microphone",
@@ -303,7 +303,7 @@ Object.assign(words.de, {
   txKey: "Sendeverfügbarkeit", txOperator: "PTT steht dem Operator zur Verfügung",
   txUnavailable: "Der Audioausgang für das Senden ist nicht verfügbar", operatorRole: "Operator",
   userRole: "Beobachter", connecting: "Verbindung wird aufgebaut",
-  radioReady: "Verbunden", radioUnresponsive: "Das Funkgerät antwortet nicht",
+  radioReady: "Verbunden", screenOnly: "K5Viewer · nur Anzeige", radioUnresponsive: "Das Funkgerät antwortet nicht",
   multipleSerial: "Mehrere USB-Seriell-Geräte erkannt", noSerial: "USB-Seriell-Verbindung fehlt",
   screenRefresh: "Anzeige wird aktualisiert", serverDown: "Server nicht verfügbar",
   transmitting: "Senden", requestMic: "Mikrofonzugriff wird angefragt",
@@ -338,7 +338,7 @@ Object.assign(words.zh, {
   txKey: "发射可用状态", txOperator: "只有操作员可以使用 PTT",
   txUnavailable: "发射音频输出不可用", operatorRole: "操作员",
   userRole: "观察者", connecting: "正在连接",
-  radioReady: "已连接", radioUnresponsive: "电台未响应",
+  radioReady: "已连接", screenOnly: "K5Viewer · 仅查看屏幕", radioUnresponsive: "电台未响应",
   multipleSerial: "检测到多个 USB 串口设备", noSerial: "USB 串口连接不可用",
   screenRefresh: "正在更新屏幕", serverDown: "服务器不可用",
   transmitting: "正在发射", requestMic: "正在请求麦克风权限",
@@ -373,7 +373,7 @@ Object.assign(words.es, {
   txKey: "Disponibilidad de transmisión", txOperator: "El PTT está disponible para el operador",
   txUnavailable: "La salida de audio de transmisión no está disponible", operatorRole: "Operador",
   userRole: "Observador", connecting: "Conectando",
-  radioReady: "Conectada", radioUnresponsive: "La radio no responde",
+  radioReady: "Conectada", screenOnly: "K5Viewer · solo pantalla", radioUnresponsive: "La radio no responde",
   multipleSerial: "Se detectaron varios puertos serie USB", noSerial: "Conexión serie USB no disponible",
   screenRefresh: "Actualizando la pantalla", serverDown: "Servidor no disponible",
   transmitting: "Transmitiendo", requestMic: "Solicitando acceso al micrófono",
@@ -432,16 +432,17 @@ function refresh() {
   }
   audioWasReady = Boolean(data.audio_ready);
   online = Boolean(data.online);
+  screenOnly = Boolean(data.screen_only);
   const enteringSpectrum = Boolean(data.spectrum?.active) && !scanning;
   scanning = Boolean(data.spectrum?.active);
   if (enteringSpectrum && !switchingToSound) pauseReceiveAudio();
   updateSoundButton();
   txEnabled = isOperator && Boolean(data.tx_enabled);
   state.textContent = online ? (data.tx_active ? t('transmitting') : scanning ? t('scan')
-    : ['RX', 'TX'].includes(data.mode) ? data.mode : t('radioReady'))
+    : ['RX', 'TX'].includes(data.mode) ? data.mode : t(screenOnly ? 'screenOnly' : 'radioReady'))
     : t(data.transport_connected ? 'radioUnresponsive' : data.multiple_serial_ports ? 'multipleSerial' : 'noSerial');
   dot.classList.toggle('online', online);
-  editable.forEach(control => control.disabled = !isOperator || !online || Boolean(txId) || Boolean(data.preset_busy));
+  editable.forEach(control => control.disabled = screenOnly || !isOperator || !online || Boolean(txId) || Boolean(data.preset_busy));
   buttons.forEach(button => button.disabled ||= scanning);
   document.querySelectorAll('[data-mode]').forEach(button => button.disabled ||= scanning);
   ptt.disabled = !online || !txEnabled || scanning || Boolean(data.preset_busy);
@@ -449,7 +450,8 @@ function refresh() {
   updatePresetButtons();
   ptt.classList.toggle('ready', !ptt.disabled);
   document.getElementById('tx-lock').textContent = txEnabled ? 'TX ♢' : 'TX 🔒';
-  document.getElementById('tx-lock').disabled = !isOperator;
+  document.getElementById('tx-lock').disabled = screenOnly || !isOperator;
+  document.getElementById('scope-toggle').disabled = screenOnly;
   if (!data.screen_b64 || data.screen_b64 !== lastLcdFrame) {
     drawLcd(data.screen_b64);
     lastLcdFrame = data.screen_b64;
@@ -525,7 +527,7 @@ function updatePresetButtons() {
   const hasSelection = Boolean(selectedPresetId);
   const favorite = hasSelection && Object.hasOwn(favorites, selectedPresetId);
   presetScanButton.textContent = t(channelScan.active ? 'stopPresetScan' : 'scanPresets');
-  presetScanButton.disabled = !online || presetRequestPending || (!channelScan.active && (presetRadioBusy || !visiblePresets.length));
+  presetScanButton.disabled = screenOnly || !online || presetRequestPending || (!channelScan.active && (presetRadioBusy || !visiblePresets.length));
   presetAdd.disabled = presetRequestPending || (!isOperator && (!hasSelection || favorite));
   presetDelete.disabled = presetRequestPending || !hasSelection || (!isOperator && !favorite);
   presetEdit.disabled = presetDelete.disabled;
@@ -701,6 +703,7 @@ presetList.onclick = async event => {
   if (!id || presetRequestPending) return;
   highlightPreset(id);
   presetStatus.textContent = '';
+  if (screenOnly) return;
   presetRequestPending = true;
   updatePresetButtons();
   try {
