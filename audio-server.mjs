@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 const port = Number(process.env.PORT || 8090);
 const device = process.env.ALSA_DEVICE || 'hw:CARD=Device,DEV=0';
 const listeners = new Set();
+const radioStreams = new Map();
+let lastRadioEvent = '';
 let encoder;
 let audioReady = false;
 let restartTimer;
@@ -87,12 +89,21 @@ function handlePresetRequest(request, response, pathname, role) {
       if (txSession || radio.preset_busy) { json(409, { error: 'Рация занята' }); return; }
       const order = input.ids && new Map(input.ids.map((id, index) => [id, index]));
       const included = presets.filter(preset => !order || order.has(preset.id));
+      const locale = ['en', 'ru', 'fr', 'de', 'zh', 'es'].includes(input.locale) ? input.locale : 'ru';
       if (order) included.sort((a, b) => order.get(a.id) - order.get(b.id));
-      else if (input.sort === 'name') included.sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true }));
+      else if (input.sort === 'name') included.sort((a, b) => a.name.localeCompare(b.name, locale, { numeric: true }));
       else if (input.sort === 'frequency') included.sort((a, b) => a.frequency_mhz - b.frequency_mhz);
+      let start = included.findIndex(preset => preset.id === input.start_id);
+      if (start < 0) start = included.findIndex(preset => preset.id === radio.current_preset_id);
+      const startId = included[start]?.id;
+      const resume = startId && startId === radio.resume_after_preset_id && included.length > 1;
+      const ordered = start < 0 ? included : [
+        ...included.slice(start + (resume ? 1 : 0)),
+        ...included.slice(0, start),
+      ];
       const seen = new Set();
       const channels = [];
-      for (const preset of included) {
+      for (const preset of ordered) {
         if (seen.has(preset.frequency_mhz)) continue;
         seen.add(preset.frequency_mhz);
         channels.push([preset.id, preset.frequency_mhz, preset.mode]);
@@ -100,8 +111,9 @@ function handlePresetRequest(request, response, pathname, role) {
       if (!channels.length) { json(400, { error: 'В списке нет частот' }); return; }
       const run = randomUUID();
       radio.preset_busy = true;
-      radio.channel_scan = { run, active: true, checked: 0, total: channels.length };
+      radio.channel_scan = { run, active: true, checked: 0, total: channels.length, current: channels[0][0] };
       bridge.stdin.write(JSON.stringify({ channel_scan: channels, run }) + '\n');
+      publishRadio();
       json(202, radio.channel_scan);
       return;
     }
@@ -113,6 +125,7 @@ function handlePresetRequest(request, response, pathname, role) {
       const preset = presets[index];
       radio.preset_busy = true;
       bridge.stdin.write(JSON.stringify({ preset_mhz: preset.frequency_mhz, modulation: preset.mode, preset_id: preset.id }) + '\n');
+      publishRadio();
       json(202, preset);
       return;
     }
@@ -150,6 +163,7 @@ function stopTx() {
   const session = txSession;
   if (!session) return;
   txSession = null;
+  publishRadio();
   session.encoder.stdin.end();
   session.encoder.kill();
   if (bridge?.stdin.writable) bridge.stdin.write(JSON.stringify({ ptt: 'stop' }) + '\n');
@@ -164,6 +178,7 @@ function startTx() {
   ], { stdio: ['pipe', 'ignore', 'inherit'] });
   const session = { id: randomBytes(16).toString('hex'), encoder, startedAt: Date.now(), lastAudio: Date.now(), lastPtt: 0 };
   txSession = session;
+  publishRadio();
   encoder.on('error', error => { console.error('TX audio:', error.message); if (txSession === session) stopTx(); });
   encoder.on('exit', () => { if (txSession === session) stopTx(); });
   encoder.stdin.on('error', error => { console.error('TX input:', error.message); if (txSession === session) stopTx(); });
@@ -187,13 +202,15 @@ function startBridge() {
       const index = bridgeBuffer.indexOf('\n');
       const line = bridgeBuffer.slice(0, index);
       bridgeBuffer = bridgeBuffer.slice(index + 1);
-      try { radio = JSON.parse(line); } catch { /* discard incomplete telemetry */ }
+      try { radio = JSON.parse(line); } catch { continue; }
+      publishRadio();
     }
     if (bridgeBuffer.length > 65536) bridgeBuffer = '';
   });
   bridge.on('exit', () => {
     stopTx();
     radio = { ...radio, online: false, transport_connected: false, screen_b64: null, channel_scan: { active: false, result: 'error' }, preset_busy: false };
+    publishRadio();
     if (!shuttingDown) bridgeTimer = setTimeout(startBridge, 2000);
   });
   bridge.on('error', error => console.error('Radio bridge:', error.message));
@@ -229,6 +246,32 @@ function requestRole(request) {
   return null;
 }
 
+function radioState(role) {
+  return { ...radio, audio_ready: audioReady, tx_enabled: role === 'operator' && txAvailable(), tx_active: Boolean(txSession) };
+}
+
+function writeRadioEvent(response, event) {
+  if (!response.destroyed && !response.write(event)) response.destroy();
+}
+
+function publishRadio() {
+  if (!radioStreams.size) return;
+  const operator = JSON.stringify(radioState('operator'));
+  if (operator === lastRadioEvent) return;
+  lastRadioEvent = operator;
+  const user = JSON.stringify(radioState('user'));
+  for (const [response, {role}] of radioStreams) {
+    writeRadioEvent(response, `data: ${role === 'operator' ? operator : user}\n\n`);
+  }
+}
+
+const radioStreamHeartbeat = setInterval(() => {
+  for (const [response, {request}] of radioStreams) {
+    if (requestRole(request)) writeRadioEvent(response, ': keepalive\n\n');
+    else response.end();
+  }
+}, 15000).unref();
+
 function requireOperator(role, response) {
   if (role === 'operator') return true;
   response.writeHead(role ? 403 : 401, { 'Cache-Control': 'no-store' }).end();
@@ -249,7 +292,10 @@ function startEncoder() {
   ], { stdio: ['ignore', 'pipe', 'inherit'] });
   encoder = currentEncoder;
   encoder.stdout.on('data', chunk => {
-    audioReady = true;
+    if (!audioReady) {
+      audioReady = true;
+      publishRadio();
+    }
     for (const response of listeners) {
       if (!response.write(chunk)) response.destroy();
     }
@@ -257,6 +303,7 @@ function startEncoder() {
   encoder.on('exit', (code, signal) => {
     if (shuttingDown || encoder !== currentEncoder) return;
     audioReady = false;
+    publishRadio();
     console.error(`Audio encoder exited (${code ?? signal}); restarting`);
     for (const response of listeners) response.end();
     listeners.clear();
@@ -365,11 +412,21 @@ const server = http.createServer((request, response) => {
     });
     return;
   }
+  if (pathname === '/api/radio/events' && request.method === 'GET') {
+    if (!role) { response.writeHead(401, { 'Cache-Control': 'no-store' }).end(); return; }
+    if (!radioStreams.size) lastRadioEvent = '';
+    response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' });
+    radioStreams.set(response, {request, role});
+    response.on('close', () => radioStreams.delete(response));
+    writeRadioEvent(response, `retry: 1000\ndata: ${JSON.stringify(radioState(role))}\n\n`);
+    return;
+  }
   if (pathname === '/api/radio' || radioCommands.includes(pathname)) {
     if (!role) { response.writeHead(401, { 'Cache-Control': 'no-store' }).end(); return; }
     if (pathname === '/api/radio' && request.method === 'GET') {
       response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      response.end(JSON.stringify({ ...radio, audio_ready: audioReady, tx_enabled: role === 'operator' && txAvailable(), tx_active: Boolean(txSession) }));
+      response.end(JSON.stringify(radioState(role)));
       return;
     }
     if (radioCommands.includes(pathname) && request.method === 'POST') {
@@ -449,6 +506,9 @@ for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {
   stopTx();
   clearTimeout(restartTimer);
   clearTimeout(bridgeTimer);
+  clearInterval(radioStreamHeartbeat);
+  for (const response of radioStreams.keys()) response.end();
+  radioStreams.clear();
   for (const response of listeners) response.end();
   listeners.clear();
   encoder?.removeAllListeners('exit');

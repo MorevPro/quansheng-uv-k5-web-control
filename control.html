@@ -36,11 +36,13 @@
     .actions{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}.actions button{font-size:12px;line-height:16px}.actions button.selected{color:#00e535}
     .switches{display:grid;grid-template-rows:repeat(3,48px) 48px;gap:4px}.switches button{font-size:12px;line-height:16px}
     .statusbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:12px 4px 4px;color:#a9a9a9;font-size:12px;line-height:16px}.statusbar span[role=status]{color:#d9b867}
-    .audio-row{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px;background:#1f1f1f;border:1px solid #414141;border-radius:12px}.audio-row audio{width:min(100%,460px);height:36px}.audio-row p{margin:0;color:#bdbdbd}
+    .keypad .sound{white-space:nowrap;color:#e8e8e8}
+    .keypad .sound[aria-pressed=true]{color:#00e535;border-color:#00b82b;background:#272727}
+    @media(max-width:520px){.keypad .sound span{display:block;line-height:16px}}
     .note{color:#a9a9a9;font-size:12px;line-height:16px;margin:12px 4px;text-wrap:pretty}
     @media(max-width:1100px){.receiver{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:900px){.screens,.console{grid-template-columns:1fr}.lcd,.plotbox{height:360px}.panel{margin-top:8px}}
-    @media(max-width:520px){.shell{margin:8px auto;padding:0 8px}.dock{padding:8px;border-radius:16px}.lcd{height:220px}.plotbox{height:340px}.receiver{grid-template-columns:1fr}.keypad{grid-template-rows:repeat(4,44px)}.keypad button{padding:2px;font-size:12px}.keypad small{font-size:10px}.field{grid-template-columns:76px minmax(0,1fr) 34px;padding:4px}.field input{font-size:16px}.audio-row{display:block}.audio-row audio{margin-top:8px}.titlebar{flex-wrap:wrap;height:auto}}
+    @media(max-width:520px){.shell{margin:8px auto;padding:0 8px}.dock{padding:8px;border-radius:16px}.lcd{height:220px}.plotbox{height:340px}.receiver{grid-template-columns:1fr}.keypad{grid-template-rows:repeat(4,44px)}.keypad button{padding:2px;font-size:12px}.keypad small{font-size:10px}.field{grid-template-columns:76px minmax(0,1fr) 34px;padding:4px}.field input{font-size:16px}.titlebar{flex-wrap:wrap;height:auto}}
     #preset-list{display:grid;align-content:start;max-height:304px;min-height:144px;overflow-y:scroll;scrollbar-gutter:stable;border:1px solid #474747;border-radius:8px}
     #preset-list button{display:grid;grid-template-columns:6.25em 2.5em minmax(0,1fr);gap:8px;text-align:left;border:0;border-bottom:1px solid #414141;border-radius:0;padding:4px 8px}
     #preset-list button:last-child{border-bottom:0}
@@ -106,7 +108,7 @@
       <div id="controls" class="keypad" data-i18n-label="keyboard">
         <button data-key="SIDE1" data-i18n-label="side1Hint"><span data-i18n="side1">Бок 1</span></button><button data-key="MENU" data-i18n-label="menu">M<small data-i18n="menu">Меню</small></button><button data-key="UP" data-i18n-label="upKey">↑</button><button data-key="DOWN" data-i18n-label="downKey">↓</button><button data-key="EXIT" data-i18n-label="exitKey" data-i18n="exitKey">EXIT</button><button id="tx-lock" type="button" data-i18n-label="txKey">TX 🔒</button>
         <button data-key="SIDE2" data-i18n-label="side2Hint"><span data-i18n="side2">Бок 2</span></button><button data-key="1" data-i18n-label="bandKey">1<small>BAND</small></button><button data-key="2" data-i18n-label="abKey">2<small>A/B</small></button><button data-key="3" data-i18n-label="vfoKey">3<small>VFO/MR</small></button><button data-key="SCAN" data-i18n-label="scanKey">*<small>SCAN</small></button><button id="scope-toggle" type="button" data-i18n-label="scopeKey">SPECT</button>
-        <button id="audio-focus" type="button" data-i18n-label="audioKey">🔊</button><button data-key="4" data-i18n-label="copyKey">4<small>FC</small></button><button data-key="5" data-i18n-label="scanRangeKey">5<small>SL/SR</small></button><button data-key="6" data-i18n-label="powerKey">6<small>TX PWR</small></button><button data-key="0" data-i18n-label="fmKey">0<small>FM</small></button><button id="ptt" class="ptt" type="button" disabled data-i18n-label="pttKey">PTT</button>
+        <button id="receive-sound" class="sound" type="button" aria-pressed="false" disabled>Sound <span aria-hidden="true">🔊</span></button><button data-key="4" data-i18n-label="copyKey">4<small>FC</small></button><button data-key="5" data-i18n-label="scanRangeKey">5<small>SL/SR</small></button><button data-key="6" data-i18n-label="powerKey">6<small>TX PWR</small></button><button data-key="0" data-i18n-label="fmKey">0<small>FM</small></button><button id="ptt" class="ptt" type="button" disabled data-i18n-label="pttKey">PTT</button>
         <button id="settings-focus" type="button" data-i18n-label="settingsKey">⚙</button><button data-key="7" data-i18n-label="voxKey">7<small>VOX</small></button><button data-key="8" data-i18n-label="reverseKey">8<small>R</small></button><button data-key="9" data-i18n-label="callKey">9<small>CALL</small></button><button data-key="FN" data-i18n-label="functionKey">F<small># 🔒</small></button>
       </div>
       <div class="panel" data-i18n-label="settingsKey">
@@ -121,7 +123,7 @@
     </div>
     <div class="statusbar"><span id="message" role="status"></span></div>
   </section>
-  <div class="audio-row"><strong data-i18n="receive">Приём</strong><audio id="receive-audio" controls preload="none" src="/live.mp3"></audio><button id="receive-start" type="button" data-i18n="startReceiveAudio" hidden>Включить звук</button><p id="tx-hint">Передача звука пока не настроена: нужен аудиовыход к микрофонному входу рации.</p></div>
+  <audio id="receive-audio" preload="none" src="/live.mp3" hidden></audio>
 </main>
 <script>
 const lcd=document.getElementById('lcd'),state=document.getElementById('state'),dot=document.getElementById('dot'),message=document.getElementById('message');
@@ -132,24 +134,45 @@ const buttons=[...document.querySelectorAll('button[data-key]')],centerInput=doc
 const scanStart=document.getElementById('scan-start'),scanStop=document.getElementById('scan-stop');
 const spectrum=document.getElementById('spectrum'),waterfall=document.getElementById('waterfall'),specCtx=spectrum.getContext('2d'),wfCtx=waterfall.getContext('2d');
 const ptt=document.getElementById('ptt'),rxAudio=document.getElementById('receive-audio');
-let online=false,scanning=false,txEnabled=false,lastSeq=-1,lastRange='',refreshing=false,inputsInitialized=false,plotMode='bars',showWaterfall=true,normalize=true;
-const receiveStart = document.getElementById('receive-start');
+let online=false,scanning=false,txEnabled=false,lastSeq=-1,lastRange='',inputsInitialized=false,plotMode='bars',showWaterfall=true,normalize=true;
+const soundButton = document.getElementById('receive-sound');
+const mute = document.getElementById('mute');
 rxAudio.volume = Number(document.getElementById('volume').value) / 100;
 let audioWasReady = false;
+let receiveRequested = false;
 let receiveWasPlaying = false;
+let switchingToSound = false;
 
-function startReceiveAudio() {
-  rxAudio.play().catch(error => {
-    if (error.name === 'NotAllowedError') receiveStart.hidden = false;
-  });
+function updateSoundButton() {
+  soundButton.disabled = !audioWasReady || Boolean(txId) || switchingToSound;
+  soundButton.setAttribute('aria-pressed', String(!rxAudio.paused && !rxAudio.muted));
 }
-receiveStart.onclick = startReceiveAudio;
-rxAudio.addEventListener('playing', () => { receiveStart.hidden = true; });
+
+async function startReceiveAudio() {
+  if (rxAudio.error || rxAudio.ended) rxAudio.load();
+  try {
+    await rxAudio.play();
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      receiveRequested = false;
+      message.textContent = t('audioPlaybackError');
+    }
+  }
+}
+
+function pauseReceiveAudio() {
+  receiveRequested = false;
+  rxAudio.pause();
+}
+
+for (const event of ['playing', 'pause', 'ended', 'volumechange', 'error']) {
+  rxAudio.addEventListener(event, updateSoundButton);
+}
 let txId=null,micStream=null,audioContext=null,processor=null,txQueue=Promise.resolve(),txStarting=false,pttHeld=false;
 let sweepCenter=145.5,sweepSpan=1,sweepBins=25,lastSpectrum=null;
 const words={en:{language:'Language',keyboard:'Keyboard',modulation:'Modulation',modeNote:'FM, AM and USB are supported by this firmware. CW, LSB and AMsync are unavailable.',volume:'Volume',mute:'Mute',signal:'Signal level',recordStart:'● Record',recordNote:'Record received audio in browser',blindView:'Blind view',frequency:'Frequency',span:'Span',points:'Points',analyzer:'Analyzer',stop:'Stop',bars:'Bars',line:'Line',waterfall:'Waterfall',normalize:'Normalize',receive:'Receive',side1:'Side 1',side2:'Side 2',menu:'Menu',scanHint:'Latest sweep',noRadio:'Radio disconnected',lastSweep:'Latest sweep',scan:'Scanning',recordStop:'■ Stop recording',recordingUnsupported:'Recording is not supported by this browser',clickStart:'Start analyzer before tuning from waterfall',noData:'No scan data',},ru:{language:'Язык',keyboard:'Клавиатура',modulation:'Модуляция',modeNote:'Прошивка поддерживает FM, AM и USB. CW, LSB и AMsync недоступны.',volume:'Громкость',mute:'Без звука',signal:'Уровень сигнала',recordStart:'● Запись',recordNote:'Запись принимаемого звука в браузере',blindView:'Без водопада',frequency:'Частота',span:'Полоса',points:'Точек',analyzer:'Анализатор',stop:'Стоп',bars:'Столбцы',line:'Линия',waterfall:'Водопад',normalize:'Норм.',receive:'Приём',side1:'Бок 1',side2:'Бок 2',menu:'Меню',scanHint:'Последнее измерение',noRadio:'Рация не подключена',lastSweep:'Последнее измерение',scan:'Сканирование',recordStop:'■ Остановить запись',recordingUnsupported:'Браузер не поддерживает запись',clickStart:'Сначала включите анализатор',noData:'Нет данных сканирования',},fr:{language:'Langue',keyboard:'Clavier',modulation:'Modulation',modeNote:'Cette version prend en charge FM, AM et USB. CW, LSB et AMsync indisponibles.',volume:'Volume',mute:'Muet',signal:'Niveau du signal',recordStart:'● Enregistrer',recordNote:'Enregistrement audio dans le navigateur',blindView:'Vue sans cascade',frequency:'Fréquence',span:'Bande',points:'Points',analyzer:'Analyseur',stop:'Arrêter',bars:'Barres',line:'Ligne',waterfall:'Cascade',normalize:'Normaliser',receive:'Réception',side1:'Latéral 1',side2:'Latéral 2',menu:'Menu',scanHint:'Dernier balayage',noRadio:'Radio déconnectée',lastSweep:'Dernier balayage',scan:'Balayage',recordStop:'■ Arrêter',recordingUnsupported:'Enregistrement non pris en charge',clickStart:'Démarrez l’analyseur avant le réglage',noData:'Aucune donnée',},de:{language:'Sprache',keyboard:'Tastatur',modulation:'Modulation',modeNote:'Diese Firmware unterstützt FM, AM und USB. CW, LSB und AMsync sind nicht verfügbar.',volume:'Lautstärke',mute:'Stumm',signal:'Signalpegel',recordStart:'● Aufnehmen',recordNote:'Empfang im Browser aufnehmen',blindView:'Ohne Wasserfall',frequency:'Frequenz',span:'Bandbreite',points:'Punkte',analyzer:'Analysator',stop:'Stopp',bars:'Balken',line:'Linie',waterfall:'Wasserfall',normalize:'Normieren',receive:'Empfang',side1:'Seite 1',side2:'Seite 2',menu:'Menü',scanHint:'Letzter Scan',noRadio:'Funkgerät getrennt',lastSweep:'Letzter Scan',scan:'Scan',recordStop:'■ Aufnahme stoppen',recordingUnsupported:'Aufnahme wird nicht unterstützt',clickStart:'Vor dem Abstimmen Analysator starten',noData:'Keine Scandaten',},zh:{language:'语言',keyboard:'键盘',modulation:'调制',modeNote:'此固件支持 FM、AM 和 USB。不支持 CW、LSB、AMsync。',volume:'音量',mute:'静音',signal:'信号强度',recordStart:'● 录音',recordNote:'在浏览器录制接收音频',blindView:'隐藏瀑布图',frequency:'频率',span:'频宽',points:'点数',analyzer:'分析仪',stop:'停止',bars:'柱状',line:'曲线',waterfall:'瀑布图',normalize:'归一化',receive:'接收',side1:'侧键1',side2:'侧键2',menu:'菜单',scanHint:'最近扫描',noRadio:'电台未连接',lastSweep:'最近扫描',scan:'扫描中',recordStop:'■ 停止录音',recordingUnsupported:'浏览器不支持录音',clickStart:'请先启动分析仪',noData:'没有扫描数据',},es:{language:'Idioma',keyboard:'Teclado',modulation:'Modulación',modeNote:'Este firmware admite FM, AM y USB. CW, LSB y AMsync no están disponibles.',volume:'Volumen',mute:'Silencio',signal:'Nivel de señal',recordStart:'● Grabar',recordNote:'Grabar audio recibido en el navegador',blindView:'Vista sin cascada',frequency:'Frecuencia',span:'Banda',points:'Puntos',analyzer:'Analizador',stop:'Detener',bars:'Barras',line:'Línea',waterfall:'Cascada',normalize:'Normalizar',receive:'Recepción',side1:'Lateral 1',side2:'Lateral 2',menu:'Menú',scanHint:'Último barrido',noRadio:'Radio desconectada',lastSweep:'Último barrido',scan:'Barrido',recordStop:'■ Detener grabación',recordingUnsupported:'El navegador no admite grabación',clickStart:'Inicia el analizador antes de sintonizar',noData:'Sin datos',}};
 Object.assign(words.en, {
-  startReceiveAudio: "Enable sound", allPresets: "All frequencies",
+  audioPlaybackError: "Unable to play live audio", allPresets: "All frequencies",
   favoritePresets: "Favorites", originalOrder: "Added order",
   frequencyOrder: "By frequency", nameOrder: "By name",
   scanPresets: "Scan list", stopPresetScan: "Stop scan",
@@ -166,10 +189,10 @@ Object.assign(words.en, {
   downKey: "Down", exitKey: "Exit",
   bandKey: "Frequency band", abKey: "Switch between A and B",
   vfoKey: "Frequency or memory mode", scanKey: "Radio scan",
-  scopeKey: "Open the spectrum controls", audioKey: "Go to receive audio",
+  scopeKey: "Open the spectrum controls",
   copyKey: "Frequency copy", scanRangeKey: "Scan list or range",
   powerKey: "Transmit power", fmKey: "FM broadcast radio",
-  pttKey: "Push to talk", settingsKey: "Go to spectrum settings",
+  pttKey: "PTT", settingsKey: "Go to spectrum settings",
   voxKey: "Voice-activated transmission", reverseKey: "Reverse receive and transmit frequencies",
   callKey: "Call channel", functionKey: "Function and keypad lock",
   txKey: "Transmit availability", txOperator: "PTT is available to the operator",
@@ -184,7 +207,7 @@ Object.assign(words.en, {
   spectrum: "Spectrum",
 });
 Object.assign(words.ru, {
-  startReceiveAudio: "Включить звук", allPresets: "Все частоты",
+  audioPlaybackError: "Не удалось воспроизвести звук", allPresets: "Все частоты",
   favoritePresets: "Избранное", originalOrder: "Порядок добавления",
   frequencyOrder: "По частоте", nameOrder: "По алфавиту",
   scanPresets: "Сканировать список", stopPresetScan: "Остановить поиск",
@@ -201,7 +224,7 @@ Object.assign(words.ru, {
   downKey: "Вниз", exitKey: "Выход",
   bandKey: "Диапазон частот", abKey: "Переключить между A и B",
   vfoKey: "Режим частоты или памяти", scanKey: "Сканирование рации",
-  scopeKey: "Открыть настройки спектра", audioKey: "Перейти к приёмному звуку",
+  scopeKey: "Открыть настройки спектра",
   copyKey: "Копирование частоты", scanRangeKey: "Список или диапазон сканирования",
   powerKey: "Мощность передачи", fmKey: "Вещательное FM-радио",
   pttKey: "Удерживайте для передачи", settingsKey: "Перейти к настройкам спектра",
@@ -219,7 +242,7 @@ Object.assign(words.ru, {
   spectrum: "Спектр",
 });
 Object.assign(words.fr, {
-  startReceiveAudio: "Activer le son", allPresets: "Toutes les fréquences",
+  audioPlaybackError: "Impossible de lire le son en direct", allPresets: "Toutes les fréquences",
   favoritePresets: "Favoris", originalOrder: "Ordre d’ajout",
   frequencyOrder: "Par fréquence", nameOrder: "Par nom",
   scanPresets: "Balayer la liste", stopPresetScan: "Arrêter le balayage",
@@ -236,7 +259,7 @@ Object.assign(words.fr, {
   downKey: "Bas", exitKey: "Quitter",
   bandKey: "Bande de fréquences", abKey: "Basculer entre A et B",
   vfoKey: "Mode fréquence ou mémoire", scanKey: "Balayage de la radio",
-  scopeKey: "Ouvrir les commandes du spectre", audioKey: "Accéder à l’audio de réception",
+  scopeKey: "Ouvrir les commandes du spectre",
   copyKey: "Copie de fréquence", scanRangeKey: "Liste ou plage de balayage",
   powerKey: "Puissance d’émission", fmKey: "Radio FM",
   pttKey: "Maintenir pour parler", settingsKey: "Accéder aux réglages du spectre",
@@ -254,7 +277,7 @@ Object.assign(words.fr, {
   spectrum: "Spectre",
 });
 Object.assign(words.de, {
-  startReceiveAudio: "Ton einschalten", allPresets: "Alle Frequenzen",
+  audioPlaybackError: "Live-Audio kann nicht wiedergegeben werden", allPresets: "Alle Frequenzen",
   favoritePresets: "Favoriten", originalOrder: "Reihenfolge der Einträge",
   frequencyOrder: "Nach Frequenz", nameOrder: "Nach Name",
   scanPresets: "Liste scannen", stopPresetScan: "Suchlauf stoppen",
@@ -271,7 +294,7 @@ Object.assign(words.de, {
   downKey: "Nach unten", exitKey: "Zurück",
   bandKey: "Frequenzband", abKey: "Zwischen A und B wechseln",
   vfoKey: "Frequenz- oder Speichermodus", scanKey: "Suchlauf am Funkgerät",
-  scopeKey: "Spektrumsteuerung öffnen", audioKey: "Zum Empfangston wechseln",
+  scopeKey: "Spektrumsteuerung öffnen",
   copyKey: "Frequenz kopieren", scanRangeKey: "Suchliste oder Suchbereich",
   powerKey: "Sendeleistung", fmKey: "UKW-Radio",
   pttKey: "Zum Sprechen gedrückt halten", settingsKey: "Zu den Spektrumeinstellungen",
@@ -289,7 +312,7 @@ Object.assign(words.de, {
   spectrum: "Spektrum",
 });
 Object.assign(words.zh, {
-  startReceiveAudio: "开启声音", allPresets: "全部频率",
+  audioPlaybackError: "无法播放实时音频", allPresets: "全部频率",
   favoritePresets: "收藏", originalOrder: "添加顺序",
   frequencyOrder: "按频率", nameOrder: "按名称",
   scanPresets: "扫描列表", stopPresetScan: "停止扫描",
@@ -306,7 +329,7 @@ Object.assign(words.zh, {
   downKey: "向下", exitKey: "退出",
   bandKey: "频段", abKey: "切换 A 和 B",
   vfoKey: "频率或存储模式", scanKey: "电台扫描",
-  scopeKey: "打开频谱控制", audioKey: "转到接收音频",
+  scopeKey: "打开频谱控制",
   copyKey: "复制频率", scanRangeKey: "扫描列表或范围",
   powerKey: "发射功率", fmKey: "调频广播",
   pttKey: "按住通话", settingsKey: "转到频谱设置",
@@ -324,7 +347,7 @@ Object.assign(words.zh, {
   spectrum: "频谱",
 });
 Object.assign(words.es, {
-  startReceiveAudio: "Activar sonido", allPresets: "Todas las frecuencias",
+  audioPlaybackError: "No se puede reproducir el audio en directo", allPresets: "Todas las frecuencias",
   favoritePresets: "Favoritos", originalOrder: "Orden de incorporación",
   frequencyOrder: "Por frecuencia", nameOrder: "Por nombre",
   scanPresets: "Escanear lista", stopPresetScan: "Detener escaneo",
@@ -341,7 +364,7 @@ Object.assign(words.es, {
   downKey: "Abajo", exitKey: "Salir",
   bandKey: "Banda de frecuencias", abKey: "Cambiar entre A y B",
   vfoKey: "Modo de frecuencia o memoria", scanKey: "Escaneo de la radio",
-  scopeKey: "Abrir los controles del espectro", audioKey: "Ir al audio de recepción",
+  scopeKey: "Abrir los controles del espectro",
   copyKey: "Copiar frecuencia", scanRangeKey: "Lista o rango de escaneo",
   powerKey: "Potencia de transmisión", fmKey: "Radio FM",
   pttKey: "Mantener pulsado para hablar", settingsKey: "Ir a los ajustes del espectro",
@@ -398,50 +421,75 @@ const low=s.center_mhz-s.span_mhz/2,high=s.center_mhz+s.span_mhz/2;sweepCenter=s
 specCtx.fillStyle='#000';specCtx.fillRect(0,0,800,130);const height=v=>Math.max(2,Math.min(120,(v-floor)/45*120));if(plotMode==='bars'){levels.forEach((v,i)=>{const x0=Math.floor(i*800/levels.length),x1=Math.ceil((i+1)*800/levels.length);specCtx.fillStyle=colorFor((v-floor)/45);specCtx.fillRect(x0,130-height(v),Math.max(1,x1-x0-1),height(v))})}else{specCtx.beginPath();levels.forEach((v,i)=>{const x=i*800/(levels.length-1),y=130-height(v);i?specCtx.lineTo(x,y):specCtx.moveTo(x,y)});specCtx.strokeStyle='#00ed38';specCtx.lineWidth=2;specCtx.stroke()}
 wfCtx.drawImage(waterfall,0,1);levels.forEach((v,i)=>{const x0=Math.floor(i*800/levels.length),x1=Math.ceil((i+1)*800/levels.length);wfCtx.fillStyle=colorFor((v-floor)/45);wfCtx.fillRect(x0,0,x1-x0,1)});document.getElementById('meter-fill').style.width=Math.min(100,Math.max(2,Math.max(...levels)/255*100))+'%';document.getElementById('meter-value').textContent='RSSI '+Math.max(...levels)+' / 255';document.getElementById('sweep-time').textContent=new Date(s.updated_at*1000).toLocaleTimeString();document.getElementById('plot-title').textContent=scanning?t('scan'):t('lastSweep')}
 function drawLcd(data){lcd.replaceChildren();if(!data){lcd.classList.add('empty');lcd.textContent=t(online ? 'screenRefresh' : 'noRadio');return}const raw=atob(data),canvas=document.createElement('canvas');canvas.width=128;canvas.height=64;const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(128,64);for(let page=0;page<8;page++)for(let x=0;x<128;x++){const bits=raw.charCodeAt(page*128+x);for(let bit=0;bit<8;bit++){const p=((page*8+bit)*128+x)*4,on=bits&(1<<bit);pixels.data[p]=on?0:0;pixels.data[p+1]=on?235:0;pixels.data[p+2]=on?48:0;pixels.data[p+3]=255}}ctx.putImageData(pixels,0,0);lcd.classList.remove('empty');lcd.append(canvas)}
-async function refresh() {
-  if (refreshing) return;
-  refreshing = true;
-  try {
-    const response = await fetch('/api/radio', {cache: 'no-store'});
-    if (response.status === 401) { location.replace('/'); return; }
-    if (!response.ok) throw Error(t('serverDown'));
-    const data = await response.json();
-    if (data.audio_ready && !audioWasReady && !txId && rxAudio.paused) {
-      if (rxAudio.error) rxAudio.load();
-      startReceiveAudio();
-    }
-    audioWasReady = Boolean(data.audio_ready);
-    online = Boolean(data.online);
-    scanning = Boolean(data.spectrum?.active);
-    txEnabled = isOperator && Boolean(data.tx_enabled);
-    state.textContent = online ? (data.tx_active ? t('transmitting') : scanning ? t('scan')
-      : ['RX', 'TX'].includes(data.mode) ? data.mode : t('radioReady'))
-      : t(data.transport_connected ? 'radioUnresponsive' : data.multiple_serial_ports ? 'multipleSerial' : 'noSerial');
-    dot.classList.toggle('online', online);
-    editable.forEach(control => control.disabled = !isOperator || !online || Boolean(txId) || Boolean(data.preset_busy));
-    buttons.forEach(button => button.disabled ||= scanning);
-    document.querySelectorAll('[data-mode]').forEach(button => button.disabled ||= scanning);
-    ptt.disabled = !online || !txEnabled || scanning || Boolean(data.preset_busy);
-    presetRadioBusy = Boolean(data.tx_active || data.preset_busy);
-    updatePresetButtons();
-    ptt.classList.toggle('ready', !ptt.disabled);
-    document.getElementById('tx-lock').textContent = txEnabled ? 'TX ♢' : 'TX 🔒';
-    document.getElementById('tx-lock').disabled = !isOperator;
-    document.getElementById('tx-hint').textContent = t(!isOperator ? 'txOperator' : txEnabled ? 'pttKey' : 'txUnavailable');
+let radioSnapshot = null;
+let lastLcdFrame = null;
+
+function refresh() {
+  if (!radioSnapshot) return;
+  const data = radioSnapshot;
+  if (data.audio_ready && !audioWasReady && receiveRequested && !txId && rxAudio.paused) {
+    startReceiveAudio();
+  }
+  audioWasReady = Boolean(data.audio_ready);
+  online = Boolean(data.online);
+  const enteringSpectrum = Boolean(data.spectrum?.active) && !scanning;
+  scanning = Boolean(data.spectrum?.active);
+  if (enteringSpectrum && !switchingToSound) pauseReceiveAudio();
+  updateSoundButton();
+  txEnabled = isOperator && Boolean(data.tx_enabled);
+  state.textContent = online ? (data.tx_active ? t('transmitting') : scanning ? t('scan')
+    : ['RX', 'TX'].includes(data.mode) ? data.mode : t('radioReady'))
+    : t(data.transport_connected ? 'radioUnresponsive' : data.multiple_serial_ports ? 'multipleSerial' : 'noSerial');
+  dot.classList.toggle('online', online);
+  editable.forEach(control => control.disabled = !isOperator || !online || Boolean(txId) || Boolean(data.preset_busy));
+  buttons.forEach(button => button.disabled ||= scanning);
+  document.querySelectorAll('[data-mode]').forEach(button => button.disabled ||= scanning);
+  ptt.disabled = !online || !txEnabled || scanning || Boolean(data.preset_busy);
+  presetRadioBusy = Boolean(data.tx_active || data.preset_busy);
+  updatePresetButtons();
+  ptt.classList.toggle('ready', !ptt.disabled);
+  document.getElementById('tx-lock').textContent = txEnabled ? 'TX ♢' : 'TX 🔒';
+  document.getElementById('tx-lock').disabled = !isOperator;
+  if (!data.screen_b64 || data.screen_b64 !== lastLcdFrame) {
     drawLcd(data.screen_b64);
-    if (!data.channel_scan?.active) drawSpectrum(data.spectrum);
-    updateChannelScan(data.channel_scan);
-  } catch (error) {
+    lastLcdFrame = data.screen_b64;
+  }
+  if (!data.channel_scan?.active) drawSpectrum(data.spectrum);
+  currentRadioPresetId = data.current_preset_id || '';
+  if (!selectedPresetId && presetRow(currentRadioPresetId)) highlightPreset(currentRadioPresetId, true);
+  updateChannelScan(data.channel_scan);
+}
+
+function connectRadioEvents() {
+  const events = new EventSource('/api/radio/events');
+  events.onmessage = event => {
+    radioSnapshot = JSON.parse(event.data);
+    refresh();
+  };
+  events.onerror = async () => {
+    radioSnapshot = null;
     online = false;
+    audioWasReady = false;
+    updateSoundButton();
     editable.forEach(control => control.disabled = true);
     ptt.disabled = true;
     dot.classList.remove('online');
     state.textContent = t('serverDown');
     updatePresetButtons();
-    message.textContent = error.message;
-  } finally {
-    refreshing = false;
-  }
+
+    // EventSource reconnects after transport errors. A terminal HTTP error
+    // needs a separate status check because EventSource hides its status code.
+    if (events.readyState !== EventSource.CLOSED) return;
+    events.close();
+    try {
+      const response = await fetch('/api/radio', {cache: 'no-store'});
+      if (response.status === 401) {
+        location.replace('/');
+        return;
+      }
+    } catch { /* Retry when the server is reachable again. */ }
+    setTimeout(connectRadioEvents, 1000);
+  };
 }
 const presetScope = document.getElementById('preset-scope');
 const presetList = document.getElementById('preset-list');
@@ -464,6 +512,7 @@ let presetRadioBusy = false;
 let presetRequestPending = false;
 let presetEditing = null;
 let selectedPresetId = '';
+let currentRadioPresetId = '';
 let channelScan = {};
 let scanResultRun;
 let visiblePresets = [];
@@ -573,7 +622,7 @@ async function loadPresets() {
       }
     }
     if (migrated) localStorage.setItem('sdr-frequency-favorites', JSON.stringify(favorites));
-    renderPresets();
+    renderPresets(selectedPresetId || currentRadioPresetId);
   } catch (error) {
     presetStatus.textContent = error.message;
   }
@@ -667,7 +716,7 @@ presetScanButton.onclick = async () => {
   updatePresetButtons();
   try {
     const input = channelScan.active ? {action:'stop'} : {
-      action:'start', sort: presetSort.value,
+      action:'start', sort: presetSort.value, locale: language, start_id: selectedPresetId,
       ...(presetScope.value === 'favorites' ? {ids: visiblePresets.map(preset => preset.id)} : {}),
     };
     const result = await presetAPI('/scan', input);
@@ -686,12 +735,37 @@ scanStop.addEventListener('click',async()=>{message.textContent='';try{await pos
 let selectedFrequency=145.5;function setFrequency(f){selectedFrequency=Math.max(50,Math.min(600,f));centerInput.value=selectedFrequency.toFixed(5);document.getElementById('selected-frequency').textContent=selectedFrequency.toFixed(5)+' MHz'}
 waterfall.addEventListener('pointermove',e=>{const r=waterfall.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),i=Math.min(sweepBins-1,Math.round(x*(sweepBins-1))),f=sweepCenter-sweepSpan/2+i*sweepSpan/(sweepBins-1);document.getElementById('crosshair').style.left=(x*100)+'%';document.getElementById('cursor-tip').textContent=f.toFixed(5)+' MHz · RSSI '+(lastSpectrum?.levels?.[i]??'—');waterfall.dataset.hoverFrequency=f});waterfall.addEventListener('click',async()=>{if(!isOperator)return;const f=Number(waterfall.dataset.hoverFrequency);setFrequency(f);if(!online){message.textContent=t('noRadio');return}if(!scanning){message.textContent=t('clickStart');return}try{await postCommand('tune',{frequency_mhz:f});message.textContent='';refresh()}catch(e){message.textContent=e.message}});
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=async()=>{try{await postCommand('modulation',{mode:b.dataset.mode});document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('selected',x===b));message.textContent=''}catch(e){message.textContent=e.message}};
-document.querySelector('#volume').oninput=e=>rxAudio.volume=Number(e.target.value)/100;document.querySelector('#mute').onchange=e=>rxAudio.muted=e.target.checked;
+document.querySelector('#volume').oninput=e=>rxAudio.volume=Number(e.target.value)/100;mute.onchange=e=>rxAudio.muted=e.target.checked;
 let recorder,recordChunks=[];document.querySelector('#record').onclick=()=>{const b=document.querySelector('#record');if(recorder?.state==='recording'){recorder.stop();b.textContent=t('recordStart');return}const stream=rxAudio.captureStream?.();if(!stream||!window.MediaRecorder){message.textContent=t('recordingUnsupported');return}recordChunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)recordChunks.push(e.data)};recorder.onstop=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob(recordChunks,{type:recorder.mimeType}));a.href=url;a.download='sdr-recording.webm';a.click();URL.revokeObjectURL(url)};recorder.start();b.textContent=t('recordStop')};
 document.getElementById('scope-toggle').onclick=()=>document.querySelector('.panel').scrollIntoView({behavior:'smooth'});
-document.getElementById('audio-focus').onclick=()=>rxAudio.scrollIntoView({behavior:'smooth'});
+soundButton.onclick = async () => {
+  const stopChannelScan = Boolean(channelScan.active);
+  const stopAnalyzer = scanning && isOperator;
+  if (!stopChannelScan && !stopAnalyzer && !rxAudio.paused && !rxAudio.muted) {
+    pauseReceiveAudio();
+    return;
+  }
+  message.textContent = '';
+  receiveRequested = true;
+  mute.checked = false;
+  rxAudio.muted = false;
+  switchingToSound = stopChannelScan || stopAnalyzer;
+  updateSoundButton();
+  // Call play during the click so the browser can grant audio playback.
+  const playback = startReceiveAudio();
+  try {
+    if (stopChannelScan) await presetAPI('/scan', {action: 'stop'});
+    else if (stopAnalyzer) await postCommand('scan', {action: 'stop'});
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    switchingToSound = false;
+    updateSoundButton();
+  }
+  await playback;
+};
 document.getElementById('settings-focus').onclick=()=>centerInput.focus();
-document.getElementById('tx-lock').onclick=()=>{message.textContent=t(txEnabled ? 'pttKey' : 'txUnavailable')};
+document.getElementById('tx-lock').onclick=()=>{message.textContent=t(txEnabled ? 'txKey' : 'txUnavailable')};
 for(const [id,mode] of [['view-bars','bars'],['view-line','line']])document.getElementById(id).onclick=()=>{plotMode=mode;document.getElementById('view-bars').classList.toggle('selected',mode==='bars');document.getElementById('view-line').classList.toggle('selected',mode==='line');lastSeq=-1};
 document.getElementById('view-waterfall').onclick=e=>{showWaterfall=!showWaterfall;waterfall.style.display=showWaterfall?'block':'none';e.currentTarget.classList.toggle('selected',showWaterfall);e.currentTarget.setAttribute('aria-pressed',String(showWaterfall))};
 document.getElementById('normalize').onclick=e=>{normalize=!normalize;e.currentTarget.classList.toggle('selected',normalize);lastSeq=-1};
@@ -703,7 +777,7 @@ ptt.addEventListener('pointerup',stopTransmit);ptt.addEventListener('pointercanc
 ptt.addEventListener('keydown',e=>{if((e.code==='Space'||e.code==='Enter')&&!e.repeat){e.preventDefault();pttHeld=true;startTransmit()}});
 ptt.addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();stopTransmit()}});
 window.addEventListener('blur',()=>{if(pttHeld||txId)stopTransmit()});
-refresh();setInterval(refresh,500);
+connectRadioEvents();
 </script>
 </body>
 </html>

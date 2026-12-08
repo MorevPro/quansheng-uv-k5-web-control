@@ -26,6 +26,9 @@ KEYS = {**{str(n): n for n in range(10)},
         "SCAN": 14, "FN": 15, "SIDE1": 18, "SIDE2": 17}
 PTT = 16
 RELEASE = 19
+SCREEN_POLL_INTERVAL = 2.0
+SCREEN_REDRAW_DELAY = 0.06
+SCREEN_REPLY_TIMEOUT = 0.75
 
 
 def crc16(data):
@@ -86,6 +89,7 @@ def emit(snapshot):
 
 def parse_buffer(buf, snapshot, sweep=None):
     changed = False
+    screen_received = False
     while buf:
         if buf[0] == 0xef:
             # GetScreen replies with EF followed by the 128x64 monochrome
@@ -97,6 +101,7 @@ def parse_buffer(buf, snapshot, sweep=None):
             snapshot["online"] = True
             snapshot["last_seen"] = int(time.time())
             changed = True
+            screen_received = True
         elif buf[0] == 0xb5:
             if len(buf) < 6:
                 break
@@ -166,7 +171,7 @@ def parse_buffer(buf, snapshot, sweep=None):
                 snapshot["last_seen"] = int(time.time())
         else:
             del buf[0]
-    return changed
+    return changed, screen_received
 
 
 def usb_serial_ports():
@@ -181,8 +186,9 @@ def main(path):
     snapshot = {"online": False, "transport_connected": False, "multiple_serial_ports": False,
                 "device": None, "firmware": None, "mode": None, "preset_busy": False,
                 "channel_scan": {"active": False},
+                "current_preset_id": None, "resume_after_preset_id": None,
                 "battery_v": None, "signal": None, "cursor": None, "screen": {},
-                "screen_b64": None, "last_seen": None,
+                "screen_b64": None, "last_seen": None, "modulation_applied": None,
                 "spectrum": {"active": False, "center_mhz": 145.5, "span_mhz": 1.0,
                              "bins": 25, "levels": [], "seq": 0, "run_id": 0,
                              "updated_at": None}}
@@ -196,9 +202,13 @@ def main(path):
     ptt_last_seen = 0
     next_key_at = 0
     next_poll = 0
+    screen_action = None
+    screen_reply_deadline = None
+    screen_retry_frame = None
     last_emit = 0
     preset_tune = None
     preset_modulation = None
+    pending_modulation = None
     scan_queue = deque()
     scan_target = None
     scan_samples = []
@@ -251,23 +261,33 @@ def main(path):
         os.write(fd, frame(command, payload))
         emit(snapshot)
 
-    def tune_frequency(frequency):
-        nonlocal next_poll
+    def request_screen(now, retry_if_unchanged=False):
+        nonlocal next_poll, screen_reply_deadline, screen_retry_frame
+        os.write(fd, frame(0x0803))
+        next_poll = now + SCREEN_POLL_INTERVAL
+        screen_reply_deadline = now + SCREEN_REPLY_TIMEOUT
+        screen_retry_frame = (snapshot["screen_b64"],) if retry_if_unchanged else None
+
+    def tune_frequency(frequency, preset_id=None, resume=False):
         payload = round(frequency * 100000).to_bytes(4, "little") + bytes(6)
         os.write(fd, frame(0x0809, payload))
         snapshot["spectrum"]["active"] = False
         snapshot["tuned_mhz"] = frequency
+        snapshot["current_preset_id"] = preset_id
+        snapshot["resume_after_preset_id"] = preset_id if resume else None
         sweep.clear()
-        buf.clear()
-        next_poll = time.monotonic() + 0.3
         emit(snapshot)
 
     def queue_modulation(modulation):
+        nonlocal pending_modulation
         # Firmware menu item 13 is Demodu, with FM, AM and USB at indices 0–2.
         pending_keys.extend(("EXIT", "EXIT", "MENU", "1", "3",
                              "MENU", str(("FM", "AM", "USB").index(modulation)),
                              "MENU", "EXIT", "EXIT"))
         snapshot["modulation_requested"] = modulation
+        snapshot["modulation_applied"] = None
+        snapshot["preset_busy"] = True
+        pending_modulation = modulation
         emit(snapshot)
 
     def stop_on_signal(_signum, _frame):
@@ -301,8 +321,7 @@ def main(path):
                 time.sleep(0.05)
                 os.write(fd, frame(0x0801, RELEASE.to_bytes(2, "little")))
                 os.write(fd, frame(0x0514, bytes.fromhex("6a 39 57 64")))
-                os.write(fd, frame(0x0803))
-                next_poll = time.monotonic() + 2
+                request_screen(time.monotonic())
                 snapshot["device"] = device
                 snapshot["transport_connected"] = True
                 emit(snapshot)
@@ -316,13 +335,27 @@ def main(path):
                 time.sleep(2)
                 continue
         try:
-            readable, _, _ = select.select([fd, 0], [], [], 0.1)
+            now = time.monotonic()
+            deadlines = [now + 0.1]
+            deadlines.extend(t for t in (release_at, screen_reply_deadline) if t is not None)
+            deadlines.extend(task[0] for task in (preset_tune, preset_modulation) if task)
+            if screen_reply_deadline is None and release_at is None:
+                if pending_keys and not ptt_active:
+                    deadlines.append(next_key_at)
+                elif not snapshot["preset_busy"] and not snapshot["spectrum"]["active"]:
+                    deadlines.append(screen_action[0] if screen_action else next_poll)
+            readable, _, _ = select.select([fd, 0], [], [], max(0, min(deadlines) - now))
             if fd in readable:
                 chunk = os.read(fd, 4096)
                 if not chunk:
                     raise ConnectionError("QDNH disconnected")
                 buf.extend(chunk)
-                if parse_buffer(buf, snapshot, sweep) and time.monotonic() - last_emit > 0.15:
+                changed, screen_received = parse_buffer(buf, snapshot, sweep)
+                if screen_received:
+                    if screen_action is None and screen_retry_frame == (snapshot["screen_b64"],):
+                        screen_action = (time.monotonic() + SCREEN_REDRAW_DELAY, False)
+                    screen_reply_deadline = screen_retry_frame = None
+                if screen_received or (changed and time.monotonic() - last_emit > 0.15):
                     emit(snapshot)
                     last_emit = time.monotonic()
             if 0 in readable:
@@ -433,7 +466,7 @@ def main(path):
                                 # A zero-density tune is only handled inside the Dock scan loop.
                                 payload = round(frequency * 100000).to_bytes(4, "little") + bytes(4) + b"\x01\x00"
                                 os.write(fd, frame(0x0808, payload))
-                            preset_tune = (time.monotonic() + 0.15, frequency, modulation)
+                            preset_tune = (time.monotonic() + 0.15, frequency, modulation, command.get("preset_id"), False)
                             emit(snapshot)
                     elif isinstance(command, dict) and "tune_mhz" in command:
                         frequency = command["tune_mhz"]
@@ -441,6 +474,7 @@ def main(path):
                                 and isinstance(frequency, (int, float)) and not isinstance(frequency, bool)
                                 and 50 <= frequency <= 600):
                             tune_frequency(round(frequency * 100000) / 100000)
+                            screen_action = (time.monotonic() + SCREEN_REDRAW_DELAY, True)
                     elif isinstance(command, dict) and "modulation" in command:
                         modulation = command["modulation"]
                         if (modulation in ("FM", "AM", "USB") and not ptt_active
@@ -449,10 +483,13 @@ def main(path):
                             queue_modulation(modulation)
                     elif (key in KEYS and len(pending_keys) < 32 and not ptt_active
                           and not snapshot["spectrum"]["active"]):
+                        snapshot["current_preset_id"] = None
+                        snapshot["resume_after_preset_id"] = None
+                        snapshot["modulation_applied"] = None
                         pending_keys.append(key)
                     elif (isinstance(command, dict) and command.get("refresh")
                           and not snapshot["spectrum"]["active"]):
-                        os.write(fd, frame(0x0803))
+                        screen_action = (time.monotonic(), False)
             if scan_target:
                 spectrum = snapshot["spectrum"]
                 now = time.monotonic()
@@ -464,7 +501,7 @@ def main(path):
                         if median(scan_samples) >= 8:
                             preset_id, frequency, modulation = scan_target
                             stop_channel_scan("found", found=preset_id)
-                            preset_tune = (now, frequency, modulation)
+                            preset_tune = (now, frequency, modulation, preset_id, True)
                         else:
                             advance_channel_scan()
                 elif now >= scan_deadline:
@@ -477,10 +514,13 @@ def main(path):
                     else:
                         advance_channel_scan(retry=True)
             if preset_tune and time.monotonic() >= preset_tune[0]:
-                _, frequency, modulation = preset_tune
+                _, frequency, modulation, preset_id, resume = preset_tune
                 preset_tune = None
-                tune_frequency(frequency)
-                preset_modulation = (time.monotonic() + 0.3, modulation)
+                tune_frequency(frequency, preset_id, resume)
+                if modulation == snapshot["modulation_applied"] == "FM":
+                    screen_action = (time.monotonic() + SCREEN_REDRAW_DELAY, True)
+                else:
+                    preset_modulation = (time.monotonic() + 0.3, modulation)
             if preset_modulation and time.monotonic() >= preset_modulation[0]:
                 _, modulation = preset_modulation
                 preset_modulation = None
@@ -488,28 +528,43 @@ def main(path):
             if release_at and time.monotonic() >= release_at:
                 os.write(fd, frame(0x0801, RELEASE.to_bytes(2, "little")))
                 release_at = None
-                # A 1025-byte screen dump occupies the 38400 baud UART long enough
-                # to make consecutive key presses and releases arrive together.
-                if not snapshot["preset_busy"]:
-                    os.write(fd, frame(0x0803))
                 next_key_at = time.monotonic() + (0.10 if snapshot["preset_busy"] else 0.05)
+                if not pending_keys:
+                    screen_action = (time.monotonic() + SCREEN_REDRAW_DELAY, True)
+                    if pending_modulation is not None:
+                        snapshot["modulation_applied"] = pending_modulation
+                        pending_modulation = None
             if ptt_active and time.monotonic() - ptt_last_seen > 1.5:
                 ptt_active = False
                 os.write(fd, frame(0x0801, RELEASE.to_bytes(2, "little")))
-            if not ptt_active and release_at is None and pending_keys and time.monotonic() >= next_key_at:
+            now = time.monotonic()
+            if screen_reply_deadline is not None and now >= screen_reply_deadline:
+                if screen_action is None and screen_retry_frame is not None:
+                    screen_action = (now, False)
+                screen_reply_deadline = screen_retry_frame = None
+                if buf[:1] == b"\xef":
+                    buf.clear()
+            # A full frame occupies the UART for about 270 ms. Keep screen
+            # requests out of key sequences and wait for any frame in flight.
+            if (not ptt_active and release_at is None and screen_reply_deadline is None
+                    and pending_keys and now >= next_key_at):
                 key = pending_keys.popleft()
                 os.write(fd, frame(0x0801, KEYS[key].to_bytes(2, "little")))
-                release_at = time.monotonic() + (0.12 if snapshot["preset_busy"] else 0.08)
+                release_at = now + (0.12 if snapshot["preset_busy"] else 0.08)
             if (snapshot["preset_busy"] and preset_tune is None and preset_modulation is None
                     and not pending_keys and release_at is None and not snapshot["channel_scan"]["active"]):
                 snapshot["preset_busy"] = False
                 emit(snapshot)
             if (not snapshot["preset_busy"] and not snapshot["spectrum"]["active"]
-                    and time.monotonic() >= next_poll):
-                os.write(fd, frame(0x0803))
-                next_poll = time.monotonic() + 2
+                    and not pending_keys and release_at is None and screen_reply_deadline is None):
+                if screen_action and now >= screen_action[0]:
+                    request_screen(now, retry_if_unchanged=screen_action[1])
+                    screen_action = None
+                elif screen_action is None and now >= next_poll:
+                    request_screen(now)
             if snapshot["last_seen"] and time.time() - snapshot["last_seen"] > 20 and snapshot["online"]:
                 snapshot["online"] = False
+                snapshot["modulation_applied"] = None
                 emit(snapshot)
         except (OSError, ConnectionError):
             os.close(fd)
@@ -517,11 +572,15 @@ def main(path):
             snapshot["online"] = False
             snapshot["transport_connected"] = False
             snapshot["device"] = None
+            snapshot["current_preset_id"] = None
+            snapshot["resume_after_preset_id"] = None
             snapshot["screen_b64"] = None
+            snapshot["modulation_applied"] = None
             pending_keys.clear()
             release_at = None
             ptt_active = False
-            preset_tune = preset_modulation = None
+            preset_tune = preset_modulation = pending_modulation = None
+            screen_reply_deadline = screen_retry_frame = screen_action = None
             if snapshot["channel_scan"]["active"]:
                 snapshot["channel_scan"].update(active=False, result="error")
             scan_queue.clear()
