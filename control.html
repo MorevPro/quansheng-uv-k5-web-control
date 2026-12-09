@@ -23,7 +23,7 @@
     .lcd canvas{width:100%;height:auto;max-height:100%;object-fit:contain;image-rendering:pixelated}.lcd.empty{color:#00a825}
     .plotbox{height:clamp(192px,27vh,288px);display:flex;flex-direction:column;padding:10px 12px;position:relative}.plotbox canvas{width:100%;display:block}.plotbox #spectrum{height:0;min-height:0;flex:2}.plotbox #waterfall{height:100%;cursor:crosshair;touch-action:manipulation}.plotbox.blind .waterfall-wrap{display:none}.plotbox .axis{flex:none;height:24px;position:relative;border-top:1px solid #344035;color:#a4baa8;font:11px ui-monospace,monospace}.axis span{position:absolute;top:5px;transform:translateX(-50%);white-space:nowrap}.axis span:first-child{transform:none}.axis span:last-child{transform:translateX(-100%)}
     .plot-meta{display:flex;justify-content:space-between;gap:8px;color:#a6b7a7;font:11px ui-monospace,monospace;white-space:nowrap}.plot-meta strong{color:#00e43a}.waterfall-wrap{position:relative;min-height:0;flex:3}.waterfall-wrap canvas{border:1px solid #263d39}.crosshair{position:absolute;top:0;bottom:0;width:1px;background:#fff9;pointer-events:none;display:none}.waterfall-wrap:hover .crosshair{display:block}.cursor-tip{position:absolute;top:5px;left:8px;background:#061014df;color:#d5ffe1;padding:3px 6px;border:1px solid #48624b;border-radius:4px;font:11px ui-monospace,monospace;pointer-events:none;display:none}.waterfall-wrap:hover .cursor-tip{display:block}
-    .receiver,.workspace,.radio-controls{display:grid;gap:8px;min-width:0}.workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.plotbox{grid-column:1/-1}.receiver{grid-column:1;grid-row:2}.log-card{grid-column:2;grid-row:2;align-self:start}.receiver{align-items:start}.receiver .signal-heading{margin-top:16px}.console .panel{align-self:start}.radio-controls .lcd{width:100%;max-width:256px;aspect-ratio:2;align-self:start;justify-self:center}.receiver-card{background:#1e1e1e;border:1px solid #474747;border-radius:10px;padding:10px;min-width:0}.receiver-card h2{font-size:12px;color:#bbb;margin:0 0 8px;font-weight:600}.receiver-card .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0}.receiver-card button{background:#303030;color:#eee;border:1px solid #555;border-radius:6px;padding:5px 8px}.receiver-card button.selected{border-color:#00d73b;color:#00e73b}.receiver-card button:disabled{opacity:.4}.receiver-card input[type=range]{accent-color:#00df39;min-width:0;flex:1}.receiver-card .readout{font:700 24px ui-monospace,monospace;color:#00e43b}.receiver-card .small{font-size:11px;color:#b2b2b2}.receiver-card select{background:#303030;color:#eee;border:1px solid #555;border-radius:6px;padding:5px}.meter{height:22px;background:#050505;border:1px solid #424242;position:relative;overflow:hidden}.meter-fill{height:100%;width:0;background:linear-gradient(90deg,#00d72a 0 65%,#f1d235 80%,#f45151)}.meter-scale{display:flex;justify-content:space-between;font:10px ui-monospace,monospace;color:#9cdb9e;margin-top:3px}.receiver-card .zoom{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.receiver-card .zoom button{padding:5px 2px}
+    .receiver,.workspace,.radio-controls{display:grid;gap:8px;min-width:0}.workspace{grid-template-columns:minmax(0,1fr)}.spectrum-display{position:relative;display:grid;grid-template-columns:min(40%,720px) minmax(0,1fr);gap:8px}.spectrum-display .lcd{aspect-ratio:128 / 64;position:relative}.spectrum-display .plotbox{position:absolute;grid-area:1 / 2 / 2 / 3;inset:0 0 0 clamp(16px,4vw,96px);height:auto;min-height:0}.receiver{grid-template-columns:minmax(0,1fr);align-items:start}.receiver .signal-heading{margin-top:16px}.console .panel{align-self:start}.spectrum-display .lcd canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.receiver-card{background:#1e1e1e;border:1px solid #474747;border-radius:10px;padding:10px;min-width:0}.receiver-card h2{font-size:12px;color:#bbb;margin:0 0 8px;font-weight:600}.receiver-card .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0}.receiver-card button{background:#303030;color:#eee;border:1px solid #555;border-radius:6px;padding:5px 8px}.receiver-card button.selected{border-color:#00d73b;color:#00e73b}.receiver-card button:disabled{opacity:.4}.receiver-card input[type=range]{accent-color:#00df39;min-width:0;flex:1}.receiver-card .readout{font:700 24px ui-monospace,monospace;color:#00e43b}.receiver-card .small{font-size:11px;color:#b2b2b2}.receiver-card select{background:#303030;color:#eee;border:1px solid #555;border-radius:6px;padding:5px}.meter{height:22px;background:#050505;border:1px solid #424242;position:relative;overflow:hidden}.meter-fill{height:100%;width:0;background:linear-gradient(90deg,#00d72a 0 65%,#f1d235 80%,#f45151)}.meter-scale{display:flex;justify-content:space-between;font:10px ui-monospace,monospace;color:#9cdb9e;margin-top:3px}.receiver-card .zoom{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.receiver-card .zoom button{padding:5px 2px}
     .language{display:flex;align-items:center;gap:5px;font-size:12px;color:#bbb}.language select{background:#313131;color:#eee;border:1px solid #5a5a5a;border-radius:6px;padding:4px}
     .console{margin-top:8px}.keypad{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(4,48px);gap:4px}
     .keypad button,.panel button{background:#313131;color:#e8e8e8;border:1px solid #4b4b4b;border-radius:8px;padding:4px 8px;box-shadow:inset 0 1px #666,0 2px 2px #0006;font-weight:700;transition:background .25s cubic-bezier(.32,.72,0,1),transform .25s cubic-bezier(.32,.72,0,1)}
@@ -43,22 +43,28 @@
     @media(max-width:520px){.keypad .sound span{display:block;line-height:16px}}
     .note{color:#a9a9a9;font-size:12px;line-height:16px;margin:12px 4px;text-wrap:pretty}
     @media(min-width:1000px){
-      .workspace{grid-template-columns:minmax(0,1fr)}
-      .log-card{grid-column:1;grid-row:2}
-      .receiver{grid-row:3;grid-template-columns:minmax(0,1fr) minmax(256px,352px)}
       .console{grid-template-columns:minmax(0,1fr) minmax(320px,400px)}
-      .radio-controls{grid-template-columns:minmax(144px,224px) minmax(0,1fr);align-items:start}
       .receiver #preset-list{min-height:0;max-height:160px}
-      #scan-ai-log #scan-ai-log-list{max-height:clamp(88px,15vh,160px)}
     }
-    @media(max-width:620px){
-      .workspace{grid-template-columns:minmax(0,1fr)}
-      .log-card{grid-column:1;grid-row:3}
+    @media(max-width:620px){.spectrum-display{grid-template-columns:minmax(0,1fr)}.spectrum-display .plotbox{position:relative;grid-area:auto;inset:auto;height:clamp(192px,27vh,288px)}}
+    @media(min-width:621px){
+      .receiver{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .receiver .log-card:not([hidden]){display:flex;flex-direction:column;align-self:stretch}
+      #scan-ai-log #scan-ai-log-list{flex:1 1 0;min-height:0;max-height:none}
+      .receiver:has(.log-card:not([hidden])) > :last-child{grid-column:1/-1}
+    }
+    @media(min-width:900px){
+      .receiver{grid-template-columns:minmax(0,1fr) minmax(208px,28%)}
+      .receiver:has(.log-card:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr)) minmax(208px,28%)}
+      .receiver:has(.log-card:not([hidden])) > :last-child{grid-column:auto}
     }
     @media(max-width:900px){.console{grid-template-columns:1fr}.panel{margin-top:8px}}
     @media(max-width:520px){.shell{margin:8px auto;padding:0 8px}.dock{padding:8px;border-radius:16px}.receiver{grid-template-columns:1fr}.keypad{grid-template-rows:repeat(4,44px)}.keypad button{padding:2px;font-size:12px}.keypad small{font-size:10px}.field{grid-template-columns:76px minmax(0,1fr) 34px;padding:4px}.field input{font-size:16px}.titlebar{flex-wrap:wrap;height:auto}}
     #preset-list{display:grid;align-content:start;max-height:304px;min-height:144px;overflow-y:scroll;scrollbar-gutter:stable;border:1px solid #474747;border-radius:8px}
-    #preset-list button{display:grid;grid-template-columns:6.25em 2.5em minmax(0,1fr) auto;gap:8px;text-align:left;border:0;border-bottom:1px solid #414141;border-radius:0;padding:4px 8px}
+    .preset-channel{display:grid;grid-template-columns:minmax(0,1fr) 32px;border-bottom:1px solid #414141}
+    #preset-list .preset-channel button{border:0;border-radius:0}
+    #preset-list .preset-log-button{padding:4px}
+    #preset-list button[data-preset]{display:grid;grid-template-columns:6.25em 2.5em minmax(0,1fr) auto;gap:8px;text-align:left;overflow-wrap:anywhere;border:0;border-bottom:1px solid #414141;border-radius:0;padding:4px 8px}
     #preset-list button:last-child{border-bottom:0}
     #preset-list button[aria-pressed="true"]{background:#414141;color:#a9c8ff}
     #preset-list button:focus-visible{outline:2px solid #a9c8ff;outline-offset:-2px}
@@ -80,12 +86,10 @@
   <section class="dock" aria-label="Пульт управления UV-K5">
     <div class="titlebar"><strong>Quansheng Dock</strong><span class="badge" id="role-label"></span><form action="/logout" method="post"><button type="submit" data-i18n="logout">Выйти</button></form><label class="language"><span data-i18n="language">Язык</span><select id="language" data-i18n-label="language"><option value="en">EN</option><option value="ru">RU</option><option value="fr">FR</option><option value="de">DE</option><option value="zh">中文</option><option value="es">ES</option></select></label><span class="badge"><span id="dot" class="dot"></span><span id="state" data-i18n="connecting">Подключение</span></span></div>
     <div class="workspace">
+      <div class="spectrum-display">
+      <div id="lcd" class="lcd empty" data-i18n-label="radioDisplay">Рация не подключена</div>
       <div class="plotbox"><div class="plot-meta"><span id="plot-title" data-i18n="scanHint">Последнее измерение</span><strong id="selected-frequency">—</strong><span id="sweep-time">—</span></div><canvas id="spectrum" width="800" height="130" data-i18n-label="spectrum"></canvas><div class="axis" id="frequency-axis"></div><div class="waterfall-wrap"><canvas id="waterfall" width="800" height="184" data-i18n-label="waterfall"></canvas><div id="crosshair" class="crosshair"></div><div id="cursor-tip" class="cursor-tip"></div></div></div>
-      <section id="scan-ai-log" class="receiver-card log-card" aria-labelledby="scan-ai-log-title" hidden>
-        <h2 id="scan-ai-log-title" data-i18n="aiLog">Журнал Scan AI</h2>
-        <div id="scan-ai-log-status" role="status"></div>
-        <ul id="scan-ai-log-list"></ul>
-      </section>
+      </div>
       <div class="receiver">
       <section class="receiver-card preset-card" data-i18n-label="frequencyList">
         <div class="row"><select id="preset-scope" data-i18n-label="frequencyList" hidden>
@@ -125,13 +129,18 @@
           </form>
         </dialog>
       </section>
+      <section id="scan-ai-log" class="receiver-card log-card" aria-labelledby="scan-ai-log-title" hidden>
+        <div class="row"><h2 id="scan-ai-log-title" data-i18n="aiLog">Журнал Scan AI</h2><button id="scan-ai-log-reset" type="button" data-i18n="allPresets" hidden>Все частоты</button></div>
+        <div id="scan-ai-log-status" role="status"></div>
+        <ul id="scan-ai-log-list"></ul>
+      </section>
       <section class="receiver-card"><h2 data-i18n="modulation">Модуляция</h2><div class="row"><button type="button" data-mode="FM">FM</button><button type="button" data-mode="AM">AM</button><button type="button" data-mode="USB">USB</button></div><div class="small" data-i18n="modeNote">Режим выбирается через меню рации. CW, LSB и AMsync этой прошивкой не поддерживаются.</div><div class="row"><label for="volume" data-i18n="volume">Громкость</label><input id="volume" type="range" min="0" max="100" value="80"><label><input id="mute" type="checkbox"> <span data-i18n="mute">Без звука</span></label></div>
       <h2 class="signal-heading" data-i18n="signal">Уровень сигнала</h2><div class="meter"><div id="meter-fill" class="meter-fill"></div></div><div class="meter-scale"><span>S1</span><span>S3</span><span>S5</span><span>S7</span><span>S9</span><span>+</span></div><div id="meter-value" class="small">RSSI —</div><div class="row"><button id="record" type="button" data-i18n="recordStart">● Запись</button><span class="small" data-i18n="recordNote">Запись принимаемого звука в браузере</span></div></section>
     </div>
     </div>
     <div class="console">
       <div class="radio-controls">
-      <div id="lcd" class="lcd empty" data-i18n-label="radioDisplay">Рация не подключена</div>
+
       <div id="controls" class="keypad" data-i18n-label="keyboard">
         <button data-key="SIDE1" data-i18n-label="side1Hint"><span data-i18n="side1">Бок 1</span></button><button data-key="MENU" data-i18n-label="menu">M<small data-i18n="menu">Меню</small></button><button data-key="UP" data-i18n-label="upKey">↑</button><button data-key="DOWN" data-i18n-label="downKey">↓</button><button data-key="EXIT" data-i18n-label="exitKey" data-i18n="exitKey">EXIT</button><button id="tx-lock" type="button" data-i18n-label="txKey">TX 🔒</button>
         <button data-key="SIDE2" data-i18n-label="side2Hint"><span data-i18n="side2">Бок 2</span></button><button data-key="1" data-i18n-label="bandKey">1<small>BAND</small></button><button data-key="2" data-i18n-label="abKey">2<small>A/B</small></button><button data-key="3" data-i18n-label="vfoKey">3<small>VFO/MR</small></button><button data-key="SCAN" data-i18n-label="scanKey">*<small>SCAN</small></button><button id="scope-toggle" type="button" data-i18n-label="scopeKey">SPECT</button>
@@ -508,7 +517,10 @@ function refresh() {
   updateScanAI(data.scan_ai);
   if (data.scan_ai_log_revision !== scanAILogRevision) {
     scanAILogRevision = data.scan_ai_log_revision;
-    if (!scanAILog.hidden) loadScanAILog();
+    if (!scanAILog.hidden) {
+      loadScanAILog();
+      loadPresets();
+    }
   }
   if (data.popularity_revision && data.popularity_revision !== popularityRevision) {
     const previous = popularityRevision;
@@ -577,16 +589,26 @@ let scanAI = {};
 let scanAIEnabled = false;
 let scanAILogRevision;
 let scanAILogRequest = 0;
+let logFrequency = null;
 const scanAILog = document.getElementById('scan-ai-log');
 const scanAILogStatus = document.getElementById('scan-ai-log-status');
 const scanAILogList = document.getElementById('scan-ai-log-list');
 scanAILog.hidden = !isOperator;
 if (isOperator) scanAILogStatus.textContent = t('aiLogLoading');
+const scanAILogReset = document.getElementById('scan-ai-log-reset');
+function showFrequencyLog(frequency) {
+  logFrequency = frequency;
+  scanAILogReset.hidden = frequency === null;
+  scanAILogList.replaceChildren();
+  scanAILogStatus.textContent = t('aiLogLoading');
+  loadScanAILog();
+}
+scanAILogReset.onclick = () => showFrequencyLog(null);
 
 async function loadScanAILog() {
   const request = ++scanAILogRequest;
   try {
-    const entries = await presetAPI('/scan-ai/logs');
+    const entries = await presetAPI('/scan-ai/logs' + (logFrequency === null ? '' : '?frequency=' + logFrequency));
     if (request !== scanAILogRequest || scanAILog.hidden) return;
     const time = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium' });
     const rows = entries.map(entry => {
@@ -657,6 +679,8 @@ function renderPresets(preferred = selectedPresetId) {
   if (presetSort.value === 'popularity') visiblePresets.sort((a, b) =>
     (b.popularity ?? 0) - (a.popularity ?? 0) || a.frequency_mhz - b.frequency_mhz);
   const rows = visiblePresets.map(preset => {
+    const channel = document.createElement('div');
+    channel.className = 'preset-channel';
     const row = document.createElement('button');
     row.type = 'button';
     row.id = 'preset-row-' + preset.id;
@@ -675,7 +699,18 @@ function renderPresets(preferred = selectedPresetId) {
     popularity.title = t('popularity');
     popularity.setAttribute('aria-label', t('popularity') + ' ' + popularity.textContent);
     row.append(popularity);
-    return row;
+    channel.append(row);
+    if (isOperator && preset.has_scan_ai_log) {
+      const log = document.createElement('button');
+      log.type = 'button';
+      log.className = 'preset-log-button';
+      log.textContent = '▤';
+      log.title = `${t('aiLog')} · ${frequency} MHz`;
+      log.setAttribute('aria-label', log.title);
+      log.onclick = () => showFrequencyLog(preset.frequency_mhz);
+      channel.append(log);
+    }
+    return channel;
   });
   const empty = document.createElement('p');
   empty.textContent = t('emptyPresets');
