@@ -69,6 +69,9 @@
     #preset-list button[aria-pressed="true"]{background:#414141;color:#a9c8ff}
     #preset-list button:focus-visible{outline:2px solid #a9c8ff;outline-offset:-2px}
     #preset-list .preset-frequency{font-variant-numeric:tabular-nums}
+    .preset-section-field{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-bottom:8px;font-size:12px;line-height:16px}
+    .preset-section-field select{width:100%;min-width:0;font-size:14px;line-height:20px}
+    #preset-list .preset-description{grid-column:3 / -1;color:#bbb;font-size:12px;line-height:16px}
     #preset-list .preset-popularity{text-align:right;font-variant-numeric:tabular-nums}
     #preset-list p{margin:8px}
     .preset-dialog{background:#272727;color:inherit;border:1px solid #555;border-radius:8px;padding:16px;max-width:calc(100vw - 32px)}
@@ -92,6 +95,12 @@
       </div>
       <div class="receiver">
       <section class="receiver-card preset-card" data-i18n-label="frequencyList">
+        <label class="preset-section-field" for="preset-section">
+          <span data-i18n="presetSection">Раздел справочника</span>
+          <select id="preset-section">
+            <option value="" data-i18n="allSections">Все разделы</option>
+          </select>
+        </label>
         <div class="row"><select id="preset-scope" data-i18n-label="frequencyList" hidden>
           <option value="all" data-i18n="allPresets">Все частоты</option>
           <option value="favorites" data-i18n="favoritePresets">Избранное</option>
@@ -493,6 +502,14 @@ Object.assign(words.ru, {
   aiLogError: 'Не удалось загрузить журнал', aiConfidence: 'Уверенность', aiQueued: 'В очереди', aiSkipped: 'Пропущено', aiPoint: '+1 балл', aiNoPoint: 'Без балла',
   aiTranscribing: 'Распознавание речи', aiStopping: 'Остановка', aiStopped: 'Остановлен',
 });
+Object.assign(words.en, {
+  presetSection: 'Frequency directory section', allSections: 'All sections', allHF: 'HF · all bands',
+  manualSi4732: 'Si4732 · tune manually on the radio',
+});
+Object.assign(words.ru, {
+  presetSection: 'Раздел справочника', allSections: 'Все разделы', allHF: 'КВ · все диапазоны',
+  manualSi4732: 'Si4732 · настройте частоту вручную в меню рации',
+});
 
 let language = localStorage.getItem('sdr-language') || 'en';
 if (!Object.hasOwn(words, language)) language = 'en';
@@ -623,6 +640,7 @@ function connectRadioEvents() {
   };
 }
 const presetScope = document.getElementById('preset-scope');
+const presetSection = document.getElementById('preset-section');
 const presetList = document.getElementById('preset-list');
 const presetSort = document.getElementById('preset-sort');
 const presetScanButton = document.getElementById('preset-scan');
@@ -697,6 +715,56 @@ async function loadScanAILog() {
 let popularityRevision;
 let scanResultRun;
 let visiblePresets = [];
+const presetSections = {
+  satcom: ['SATCOM', 'SATCOM', 1.2], avia: ['Авиация', 'Aviation', 2.5],
+  'ham-80m': ['Радиолюбители', 'Amateur radio', 80],
+  'ham-60m': ['Радиолюбители', 'Amateur radio', 60],
+  'ham-40m': ['Радиолюбители', 'Amateur radio', 40],
+  'ham-30m': ['Радиолюбители', 'Amateur radio', 30],
+  'ham-20m': ['Радиолюбители', 'Amateur radio', 20],
+  'ham-17m': ['Радиолюбители', 'Amateur radio', 17],
+  'ham-15m': ['Радиолюбители', 'Amateur radio', 15],
+  'ham-12m': ['Радиолюбители', 'Amateur radio', 12],
+  'ham-2m': ['Радиолюбители', 'Amateur radio', 2],
+  'ham-70cm': ['Радиолюбители', 'Amateur radio', 0.7],
+  iss: ['МКС', 'ISS', '2 m / 70 cm'],
+  cb: ['Гражданская связь CB', 'Citizens band CB', 11],
+  lpd: ['Портативная связь LPD', 'Personal radio LPD', 0.7],
+  pmr: ['Портативная связь PMR', 'Personal radio PMR', 0.7],
+  lw: ['ДВ вещание', 'LW broadcast', 1500],
+  mw: ['СВ вещание', 'MW broadcast', 300],
+  sw: ['КВ вещание', 'SW broadcast', '16–49 m'],
+  'broadcast-fm': ['FM вещание', 'FM broadcast', 3],
+  time: ['Сигналы времени', 'Time signals', '15–120 m'],
+  other: ['Другие частоты', 'Other frequencies'],
+};
+
+function sectionFor(preset) {
+  if (Object.hasOwn(presetSections, preset.section)) return preset.section;
+  const service = preset.id.split('-')[0];
+  if (['iss', 'cb', 'lpd', 'pmr'].includes(service)) return service;
+  const mhz = preset.frequency_mhz;
+  if (mhz >= 118 && mhz < 137 && preset.mode === 'AM') return 'avia';
+  if (mhz >= 144 && mhz <= 146) return 'ham-2m';
+  if (mhz >= 430 && mhz <= 440) return 'ham-70cm';
+  return 'other';
+}
+
+function sectionLabel(key, preset) {
+  const [ru, en, band] = presetSections[key];
+  const nominal = key.startsWith('ham-') || ['cb', 'lpd', 'pmr', 'iss'].includes(key) || preset?.wavelength_m;
+  let wavelength = preset?.wavelength_m ?? band;
+  if (preset && key === 'iss') wavelength = preset.frequency_mhz < 200 ? 2 : 0.7;
+  if (preset && !nominal) wavelength = 299.792458 / preset.frequency_mhz;
+  let wave = wavelength;
+  if (typeof wavelength === 'number') {
+    const cm = wavelength < 1;
+    const amount = new Intl.NumberFormat(language, { maximumSignificantDigits: 2 }).format(wavelength * (cm ? 100 : 1));
+    wave = `${nominal ? '' : '≈'}${amount} ${cm ? 'cm' : 'm'}`;
+  }
+  if (language === 'ru') wave = wave?.replaceAll('cm', 'см').replaceAll(' m', ' м');
+  return [language === 'ru' ? ru : en, wave].filter(Boolean).join(' · ');
+}
 try { favorites = JSON.parse(localStorage.getItem('sdr-frequency-favorites') || '{}') || {}; } catch {}
 presetScope.hidden = isOperator;
 presetDetails.hidden = !isOperator;
@@ -704,13 +772,14 @@ presetDetails.disabled = !isOperator;
 
 function updatePresetButtons() {
   const hasSelection = Boolean(selectedPresetId);
+  const canScan = visiblePresets.some(preset => !preset.receiver);
   const favorite = hasSelection && Object.hasOwn(favorites, selectedPresetId);
   presetScanButton.textContent = t(channelScan.active ? 'stopPresetScan' : 'scanPresets');
-  presetScanButton.disabled = scanAI.active || screenOnly || !online || presetRequestPending || (!channelScan.active && (presetRadioBusy || !visiblePresets.length));
+  presetScanButton.disabled = scanAI.active || screenOnly || !online || presetRequestPending || (!channelScan.active && (presetRadioBusy || !canScan));
   scanAIButton.hidden = !isOperator || !scanAIEnabled;
   scanAIButton.textContent = scanAI.active ? t('stopScanAI') : 'Scan AI';
   scanAIButton.disabled = presetRequestPending || scanAI.phase === 'stopping'
-    || (!scanAI.active && (!online || screenOnly || scanning || presetRadioBusy || !visiblePresets.length));
+    || (!scanAI.active && (!online || screenOnly || scanning || presetRadioBusy || !canScan));
   presetAdd.disabled = presetRequestPending || (!isOperator && (!hasSelection || favorite));
   presetDelete.disabled = presetRequestPending || !hasSelection || (!isOperator && !favorite);
   presetEdit.disabled = presetDelete.disabled;
@@ -735,7 +804,22 @@ function highlightPreset(id, reveal = false) {
 
 function renderPresets(preferred = selectedPresetId) {
   const scrollTop = presetList.scrollTop;
-  visiblePresets = presets.filter(preset => presetScope.value !== 'favorites' || Object.hasOwn(favorites, preset.id));
+  const scoped = presets.filter(preset => presetScope.value !== 'favorites' || Object.hasOwn(favorites, preset.id));
+  const previousSection = presetSection.value;
+  const available = new Set(scoped.map(sectionFor));
+  const options = Object.keys(presetSections).filter(key => available.has(key))
+    .map(key => new Option(sectionLabel(key), key));
+  const isHF = preset => preset.frequency_mhz >= 3 && preset.frequency_mhz < 30 && sectionFor(preset) !== 'cb';
+  if (scoped.some(isHF)) {
+    available.add('all-hf');
+    options.unshift(new Option(t('allHF'), 'all-hf'));
+  }
+  presetSection.replaceChildren(presetSection.options[0], ...options);
+  presetSection.value = available.has(previousSection) ? previousSection : '';
+  const section = presetSection.value;
+  visiblePresets = !section ? scoped
+    : section === 'all-hf' ? scoped.filter(isHF)
+    : scoped.filter(preset => sectionFor(preset) === section);
   if (presetSort.value === 'frequency') visiblePresets.sort((a, b) => a.frequency_mhz - b.frequency_mhz);
   if (presetSort.value === 'name') visiblePresets.sort((a, b) => presetLabel(a).localeCompare(presetLabel(b), language, { numeric: true }));
   if (presetSort.value === 'popularity') visiblePresets.sort((a, b) =>
@@ -761,6 +845,14 @@ function renderPresets(preferred = selectedPresetId) {
     popularity.title = t('popularity');
     popularity.setAttribute('aria-label', t('popularity') + ' ' + popularity.textContent);
     row.append(popularity);
+    const description = document.createElement('span');
+    description.className = 'preset-description';
+    description.textContent = [
+      sectionLabel(sectionFor(preset), preset),
+      preset.receiver && t('manualSi4732'),
+      preset.description,
+    ].filter(Boolean).join(' · ');
+    row.append(description);
     channel.append(row);
     if (isOperator && preset.has_scan_ai_log) {
       const log = document.createElement('button');
@@ -862,12 +954,19 @@ function editPreset(preset) {
   presetName.value = preset ? (isOperator ? preset.name : (favorites[preset.id] || preset.name)) : '';
   presetFrequency.value = preset?.frequency_mhz ?? '';
   presetMode.value = preset?.mode ?? 'FM';
+  const manual = Boolean(preset?.receiver);
+  presetDetails.hidden = !isOperator || manual;
+  presetDetails.disabled = !isOperator || manual;
   presetFormStatus.textContent = '';
   presetDialog.showModal();
   presetName.focus();
 }
 
-presetScope.onchange = () => renderPresets();
+presetSection.onchange = presetScope.onchange = () => {
+  presetStatus.textContent = '';
+  presetList.scrollTop = 0;
+  renderPresets();
+};
 presetSort.onchange = () => renderPresets();
 presetAdd.onclick = () => {
   if (isOperator) { editPreset(null); return; }
@@ -914,7 +1013,8 @@ document.getElementById('preset-form').onsubmit = async event => {
   updatePresetButtons();
   try {
     presets = await presetAPI('', {action: presetEditing ? 'update' : 'add', id: presetEditing?.id,
-      name, frequency_mhz: Number(presetFrequency.value), mode: presetMode.value});
+      name, frequency_mhz: presetEditing?.receiver ? presetEditing.frequency_mhz : Number(presetFrequency.value),
+      mode: presetEditing?.receiver ? presetEditing.mode : presetMode.value});
     renderPresets(presetEditing?.id ?? presets.at(-1)?.id);
     presetDialog.close();
   } catch (error) { presetFormStatus.textContent = error.message; }
@@ -925,6 +1025,12 @@ presetList.onclick = async event => {
   if (!id || presetRequestPending) return;
   highlightPreset(id);
   presetStatus.textContent = '';
+  const selection = presets.find(preset => preset.id === id);
+  if (selection?.receiver) {
+    const frequency = selection.frequency_mhz.toLocaleString(language, { maximumFractionDigits: 5 });
+    presetStatus.textContent = `${presetLabel(selection)} · ${frequency} MHz · ${selection.mode} · ${t('manualSi4732')}`;
+    return;
+  }
   if (!online || radioTransmitting() || screenOnly || scanAI.active) return;
   void requestReceiveAudio();
   presetRequestPending = true;
@@ -943,7 +1049,8 @@ async function togglePresetScan(ai) {
   try {
     const input = (ai ? scanAI : channelScan).active ? {action:'stop'} : {
       action:'start', sort: presetSort.value, locale: language, start_id: selectedPresetId,
-      ...(presetScope.value === 'favorites' ? {ids: visiblePresets.map(preset => preset.id)} : {}),
+      ...(presetSection.value || presetScope.value === 'favorites'
+        ? {ids: visiblePresets.filter(preset => !preset.receiver).map(preset => preset.id)} : {}),
     };
     const result = await presetAPI(ai ? '/scan-ai' : '/scan', input);
     if (ai) updateScanAI(result);

@@ -37,8 +37,15 @@ let txSession = null;
 let closingTx = null;
 const stateDirectory = process.env.STATE_DIRECTORY || '/var/lib/sdr-audio';
 const presetsPath = join(stateDirectory, 'frequencies.json');
-let presets = JSON.parse(readFileSync(existsSync(presetsPath) ? presetsPath
-  : new URL('./frequency-presets.json', import.meta.url), 'utf8'));
+const defaultPresets = JSON.parse(readFileSync(new URL('./frequency-presets.json', import.meta.url), 'utf8'));
+const savedPresets = existsSync(presetsPath) ? JSON.parse(readFileSync(presetsPath, 'utf8')) : null;
+let presets = savedPresets?.presets ?? savedPresets ?? defaultPresets;
+if (Array.isArray(savedPresets)) {
+  const savedIds = new Set(savedPresets.map(preset => preset.id));
+  const additions = defaultPresets.filter(preset =>
+    /^(satcom|catalog)-/.test(preset.id) && !savedIds.has(preset.id));
+  savePresets([...savedPresets, ...additions]);
+}
 const scanAI = new ScanAI({
   stateDirectory,
   port: k5Viewer ? 0 : Number(process.env.SCAN_AI_PORT || 0),
@@ -57,7 +64,7 @@ function savePresets(next) {
   const temp = `${presetsPath}.tmp`;
   const file = openSync(temp, 'w', 0o600);
   try {
-    writeFileSync(file, JSON.stringify(next, null, 2) + '\n');
+    writeFileSync(file, JSON.stringify({ presets: next }, null, 2) + '\n');
     fsyncSync(file);
   } finally {
     closeSync(file);
@@ -119,7 +126,7 @@ function handlePresetRequest(request, response, pathname, role) {
         json(409, { error: 'Рация занята' }); return;
       }
       const order = input.ids && new Map(input.ids.map((id, index) => [id, index]));
-      const included = presets.filter(preset => !order || order.has(preset.id));
+      const included = presets.filter(preset => !preset.receiver && (!order || order.has(preset.id)));
       const locale = ['en', 'ru', 'fr', 'de', 'zh', 'es'].includes(input.locale) ? input.locale : 'ru';
       if (order) included.sort((a, b) => order.get(a.id) - order.get(b.id));
       else if (input.sort === 'name') included.sort((a, b) => a.name.localeCompare(b.name, locale, { numeric: true }));
@@ -159,11 +166,14 @@ function handlePresetRequest(request, response, pathname, role) {
     if (selecting) {
       if (scanAI.status.active) { json(409, { error: 'Работает Scan AI' }); return; }
       if (index < 0) { json(404, { error: 'Частота удалена из справочника' }); return; }
+      const preset = presets[index];
+      if (preset.receiver) {
+        json(409, { error: 'Настройте частоту вручную в меню Si4732 на рации' }); return;
+      }
       if (!radio.online || !bridge?.stdin.writable) { json(503, { error: 'Рация недоступна' }); return; }
       if (txSession || closingTx || (radio.preset_busy && !radio.channel_scan?.active)) {
         json(409, { error: 'Рация занята' }); return;
       }
-      const preset = presets[index];
       radio.preset_busy = true;
       bridge.stdin.write(JSON.stringify({ preset_mhz: preset.frequency_mhz, modulation: preset.mode, preset_id: preset.id }) + '\n');
       publishRadio();
@@ -174,18 +184,24 @@ function handlePresetRequest(request, response, pathname, role) {
     const name = typeof input.name === 'string' ? input.name.trim() : '';
     if (!['add', 'update', 'delete'].includes(action)) { json(400, { error: 'Неизвестное действие' }); return; }
     if (action !== 'add' && index < 0) { json(404, { error: 'Частота удалена из справочника' }); return; }
-    if (action !== 'delete' && (!name || name.length > 100 || !Number.isFinite(frequency_mhz)
-        || frequency_mhz < 18 || frequency_mhz > 600 || !['FM', 'AM', 'USB'].includes(mode))) {
-      json(400, { error: 'Укажите название, частоту 18–600 МГц и модуляцию' }); return;
-    }
+    const previous = presets[index];
     const next = [...presets];
     if (action === 'delete') next.splice(index, 1);
     else {
+      if (!name || name.length > 100) { json(400, { error: 'Укажите название до 100 символов' }); return; }
+      if (previous?.receiver) {
+        if (frequency_mhz !== previous.frequency_mhz || mode !== previous.mode) {
+          json(400, { error: 'В записи Si4732 можно изменить название' }); return;
+        }
+      } else if (!Number.isFinite(frequency_mhz) || frequency_mhz < 18 || frequency_mhz > 600
+          || !['FM', 'AM', 'USB'].includes(mode)) {
+        json(400, { error: 'Укажите частоту 18–600 МГц и модуляцию' }); return;
+      }
       const frequency = Math.round(frequency_mhz * 100000) / 100000;
-      if (presets.some((preset, position) => position !== index && preset.frequency_mhz === frequency)) {
+      if (frequency !== previous?.frequency_mhz && presets.some(preset => preset.frequency_mhz === frequency)) {
         json(409, { code: 'duplicate_frequency', error: 'Эта частота уже есть в списке' }); return;
       }
-      const updated = { ...presets[index], id: action === 'add' ? randomUUID() : input.id, name,
+      const updated = { ...previous, id: action === 'add' ? randomUUID() : input.id, name,
         frequency_mhz: frequency, mode };
       if (action === 'add') next.push(updated);
       else next[index] = updated;
