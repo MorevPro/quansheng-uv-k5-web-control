@@ -34,6 +34,7 @@ const allowedKeys = new Set(['0','1','2','3','4','5','6','7','8','9','UP','DOWN'
 const txEnabled = process.env.TX_ENABLED === '1';
 const txDevice = process.env.TX_ALSA_DEVICE || 'hw:CARD=Device,DEV=0';
 let txSession = null;
+let closingTx = null;
 const stateDirectory = process.env.STATE_DIRECTORY || '/var/lib/sdr-audio';
 const presetsPath = join(stateDirectory, 'frequencies.json');
 let presets = JSON.parse(readFileSync(existsSync(presetsPath) ? presetsPath
@@ -48,7 +49,8 @@ const scanAI = new ScanAI({
 await scanAI.load();
 
 function withPopularity(preset) {
-  return { ...preset, popularity: scanAI.popularity(preset.frequency_mhz) };
+  return { ...preset, popularity: scanAI.popularity(preset.frequency_mhz),
+    has_scan_ai_log: scanAI.logFrequencies.has(preset.frequency_mhz.toFixed(5)) };
 }
 
 function savePresets(next) {
@@ -113,7 +115,9 @@ function handlePresetRequest(request, response, pathname, role) {
       if (input.action !== 'start' || (input.ids !== undefined && !Array.isArray(input.ids))) {
         json(400, { error: 'Некорректный запрос сканирования' }); return;
       }
-      if (txSession || radio.preset_busy || (ai && radio.spectrum?.active)) { json(409, { error: 'Рация занята' }); return; }
+      if (txSession || closingTx || radio.preset_busy || (ai && radio.spectrum?.active)) {
+        json(409, { error: 'Рация занята' }); return;
+      }
       const order = input.ids && new Map(input.ids.map((id, index) => [id, index]));
       const included = presets.filter(preset => !order || order.has(preset.id));
       const locale = ['en', 'ru', 'fr', 'de', 'zh', 'es'].includes(input.locale) ? input.locale : 'ru';
@@ -156,7 +160,9 @@ function handlePresetRequest(request, response, pathname, role) {
       if (scanAI.status.active) { json(409, { error: 'Работает Scan AI' }); return; }
       if (index < 0) { json(404, { error: 'Частота удалена из справочника' }); return; }
       if (!radio.online || !bridge?.stdin.writable) { json(503, { error: 'Рация недоступна' }); return; }
-      if (txSession || (radio.preset_busy && !radio.channel_scan?.active)) { json(409, { error: 'Рация занята' }); return; }
+      if (txSession || closingTx || (radio.preset_busy && !radio.channel_scan?.active)) {
+        json(409, { error: 'Рация занята' }); return;
+      }
       const preset = presets[index];
       radio.preset_busy = true;
       bridge.stdin.write(JSON.stringify({ preset_mhz: preset.frequency_mhz, modulation: preset.mode, preset_id: preset.id }) + '\n');
@@ -194,35 +200,64 @@ function handlePresetRequest(request, response, pathname, role) {
   });
 }
 
-function stopTx() {
+function stopTx(error) {
   const session = txSession;
   if (!session) return;
   txSession = null;
+  if (bridge?.stdin.writable && radio.online) {
+    closingTx = { id: session.id, deadline: Date.now() + 7000 };
+    bridge.stdin.write(JSON.stringify({ ptt: 'stop', id: session.id }) + '\n');
+  }
+  if (!session.ready && !session.response.destroyed) {
+    const message = error || 'Подготовка передачи прервана';
+    console.warn('PTT preparation:', message);
+    session.response.writeHead(503, {
+      'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store',
+    }).end(message);
+  }
   publishRadio();
   session.encoder.stdin.end();
   session.encoder.kill();
-  if (bridge?.stdin.writable) bridge.stdin.write(JSON.stringify({ ptt: 'stop' }) + '\n');
 }
 
-function startTx() {
+function startTx(response) {
   const encoder = spawn('/usr/bin/ffmpeg', [
     '-nostdin', '-hide_banner', '-loglevel', 'error',
+    '-probesize', '32', '-analyzeduration', '0',
     '-f', 's16le', '-ar', '22050', '-ac', '1', '-i', 'pipe:0',
     '-af', 'highpass=f=200,lowpass=f=3000,alimiter=limit=0.8',
-    '-ar', '48000', '-ac', '2', '-sample_fmt', 's16', '-f', 'alsa', txDevice,
+    '-ar', '48000', '-ac', '2', '-sample_fmt', 's16', '-f', 'alsa', '-flush_packets', '1', txDevice,
   ], { stdio: ['pipe', 'ignore', 'inherit'] });
-  const session = { id: randomBytes(16).toString('hex'), encoder, startedAt: Date.now(), lastAudio: Date.now(), lastPtt: 0 };
+  const session = { id: randomBytes(16).toString('hex'), encoder, response, ready: false,
+    startedAt: Date.now(), lastAudio: Date.now(), lastPtt: 0 };
   txSession = session;
+  response.on('close', () => {
+    if (!response.writableFinished && txSession === session) stopTx();
+  });
+  bridge.stdin.write(JSON.stringify({ ptt: 'prepare', id: session.id }) + '\n');
   publishRadio();
-  encoder.on('error', error => { console.error('TX audio:', error.message); if (txSession === session) stopTx(); });
-  encoder.on('exit', () => { if (txSession === session) stopTx(); });
-  encoder.stdin.on('error', error => { console.error('TX input:', error.message); if (txSession === session) stopTx(); });
-  return session.id;
+  encoder.on('error', error => { console.error('TX audio:', error.message); if (txSession === session) stopTx('Не запустилось аудио передачи'); });
+  encoder.on('exit', () => { if (txSession === session) stopTx('Аудиопроцесс передачи остановился'); });
+  encoder.stdin.on('error', error => { console.error('TX input:', error.message); if (txSession === session) stopTx('Потерян аудиоканал передачи'); });
 }
 
 setInterval(() => {
-  if (txSession && (Date.now() - txSession.lastAudio > 1500 || Date.now() - txSession.startedAt > 60000
-      || !radio.online || radio.spectrum?.active)) stopTx();
+  if (txSession) {
+    const now = Date.now();
+    if (!radio.online) stopTx('Потеряна связь с рацией по UART');
+    else if (!txAvailable()) stopTx('USB-аудиовыход недоступен');
+    else if (radio.spectrum?.active) stopTx('Включён анализатор спектра');
+    else if (!txSession.ready && now - txSession.startedAt > 6500) {
+      stopTx('Рация не подтвердила подготовку PTT');
+    } else if (txSession.ready && (now - txSession.lastAudio > 1500 || now - txSession.startedAt > 60000)) {
+      stopTx();
+    }
+  }
+  if (closingTx && Date.now() >= closingTx.deadline) {
+    console.warn('PTT release: radio confirmation timed out');
+    closingTx = null;
+    publishRadio();
+  }
 }, 250).unref();
 
 function startBridge() {
@@ -239,12 +274,25 @@ function startBridge() {
       const line = bridgeBuffer.slice(0, index);
       bridgeBuffer = bridgeBuffer.slice(index + 1);
       try { radio = JSON.parse(line); } catch { continue; }
+      if (closingTx && (!radio.online || radio.ptt_released === closingTx.id)) closingTx = null;
+      if (txSession && !txSession.ready) {
+        if (radio.ptt_failed === txSession.id) {
+          stopTx('Не удалось считать модуляцию рации для подготовки PTT');
+        } else if (radio.ptt_ready === txSession.id) {
+          txSession.ready = true;
+          txSession.lastAudio = Date.now();
+          txSession.response.writeHead(200, {
+            'Content-Type': 'application/json', 'Cache-Control': 'no-store',
+          }).end(JSON.stringify({ id: txSession.id }));
+        }
+      }
       publishRadio();
     }
     if (bridgeBuffer.length > 65536) bridgeBuffer = '';
   });
   bridge.on('exit', () => {
-    stopTx();
+    stopTx('Остановился мост управления рацией');
+    closingTx = null;
     radio = { ...radio, online: false, transport_connected: false, screen_b64: null, channel_scan: { active: false, result: 'error' }, preset_busy: false };
     publishRadio();
     if (!shuttingDown) bridgeTimer = setTimeout(startBridge, 2000);
@@ -283,8 +331,11 @@ function requestRole(request) {
 }
 
 function radioState(role) {
-  const state = { ...radio, screen_only: k5Viewer, audio_ready: audioReady,
+  const { ptt_ready, ptt_failed, ptt_released, ...publicRadio } = radio;
+  const state = { ...publicRadio, screen_only: k5Viewer, audio_ready: audioReady,
     tx_enabled: role === 'operator' && txAvailable(), tx_active: Boolean(txSession),
+    tx_preparing: Boolean(txSession && !txSession.ready),
+    tx_restoring: Boolean(closingTx),
     scan_ai_enabled: scanAI.enabled, scan_ai: { ...scanAI.status, pending: scanAI.pending.length,
       processing: Boolean(scanAI.processing), workerError: scanAI.workerError },
     scan_ai_log_revision: scanAI.logRevision, popularity_revision: scanAI.revision };
@@ -374,6 +425,7 @@ document.querySelectorAll('[data-login]').forEach(element => {
 });
 </script></html>`; }
 const controlPage = readFileSync(new URL('./control.html', import.meta.url), 'utf8');
+const txWorklet = readFileSync(new URL('./tx-worklet.js', import.meta.url));
 const sessionCookie = 'Path=/; HttpOnly; Secure; SameSite=Lax';
 const radioCommands = ['/api/radio/key', '/api/radio/scan', '/api/radio/tune', '/api/radio/modulation'];
 const server = http.createServer((request, response) => {
@@ -382,8 +434,19 @@ const server = http.createServer((request, response) => {
   if (pathname === '/api/radio/presets/scan-ai/logs') {
     if (!requireOperator(role, response)) return;
     if (request.method !== 'GET') { response.writeHead(405, { Allow: 'GET' }).end(); return; }
-    response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
-      .end(JSON.stringify(scanAI.history));
+    const frequency = new URL(request.url, 'http://localhost').searchParams.get('frequency');
+    const json = (status, data) => response.writeHead(status, {
+      'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+    }).end(JSON.stringify(data));
+    if (frequency !== null && (!Number.isFinite(Number(frequency)) || Number(frequency) < 18 || Number(frequency) > 600)) {
+      json(400, { error: 'Некорректная частота' });
+      return;
+    }
+    if (frequency === null) json(200, scanAI.history);
+    else scanAI.logsFor(Number(frequency)).then(entries => json(200, entries), error => {
+      console.error('Scan AI log:', error.message);
+      json(500, { error: 'Не удалось прочитать журнал' });
+    });
     return;
   }
   if (['/api/radio/presets', '/api/radio/presets/select', '/api/radio/presets/scan', '/api/radio/presets/scan-ai'].includes(pathname)) {
@@ -406,18 +469,31 @@ const server = http.createServer((request, response) => {
       'Cache-Control': 'no-store' }).end();
     return;
   }
+  if (pathname === '/api/radio/tx/worklet.js') {
+    if (!requireOperator(role, response)) return;
+    if (request.method !== 'GET') {
+      response.writeHead(405, { Allow: 'GET' }).end();
+      return;
+    }
+    response.writeHead(200, {
+      'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store',
+    }).end(txWorklet);
+    return;
+  }
   if (pathname.startsWith('/api/radio/tx/')) {
     if (!requireOperator(role, response)) return;
     if (request.method !== 'POST' || request.headers['x-sdr-control'] !== '1') {
       response.writeHead(405).end(); return;
     }
     if (pathname === '/api/radio/tx/start') {
-      if (!txAvailable()) { response.writeHead(503).end('Аудиовыход недоступен'); return; }
-      if (txSession || scanAI.status.active || radio.preset_busy || !radio.online || radio.spectrum?.active || !bridge?.stdin.writable) {
+      if (!txAvailable()) {
+        response.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' }).end('USB-аудиовыход недоступен');
+        return;
+      }
+      if (txSession || closingTx || scanAI.status.active || radio.preset_busy || !radio.online || radio.spectrum?.active || !bridge?.stdin.writable) {
         response.writeHead(409).end(); return;
       }
-      const id = startTx();
-      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ id }));
+      startTx(response);
       return;
     }
     if (!txSession || request.headers['x-tx-id'] !== txSession.id) {
@@ -445,7 +521,7 @@ const server = http.createServer((request, response) => {
         }
         session.lastAudio = Date.now();
         if (bridge?.stdin.writable && session.lastAudio - session.lastPtt > 250) {
-          bridge.stdin.write(JSON.stringify({ ptt: session.lastPtt ? 'keepalive' : 'start' }) + '\n');
+          bridge.stdin.write(JSON.stringify({ ptt: session.lastPtt ? 'keepalive' : 'start', id: session.id }) + '\n');
           session.lastPtt = session.lastAudio;
         }
         response.writeHead(204).end();
@@ -527,7 +603,9 @@ const server = http.createServer((request, response) => {
           command = { scan: 'start', center_mhz: center, span_mhz: span, bins };
         } else { response.writeHead(400).end(); return; }
         if (!radio.online || !bridge?.stdin.writable) { response.writeHead(503).end(); return; }
-        if (scanAI.status.active || radio.preset_busy) { response.writeHead(409).end(); return; }
+        if (closingTx || scanAI.status.active || (radio.preset_busy && !(command.scan === 'stop' && radio.spectrum?.preparing))) {
+          response.writeHead(409).end(); return;
+        }
         bridge.stdin.write(JSON.stringify(command) + '\n');
         response.writeHead(202).end();
       });

@@ -25,11 +25,11 @@
     .plot-meta{display:flex;justify-content:space-between;gap:8px;color:#a6b7a7;font:11px ui-monospace,monospace;white-space:nowrap}.plot-meta strong{color:#00e43a}.waterfall-wrap{position:relative;min-height:0;flex:3}.waterfall-wrap canvas{border:1px solid #263d39}.crosshair{position:absolute;top:0;bottom:0;width:1px;background:#fff9;pointer-events:none;display:none}.waterfall-wrap:hover .crosshair{display:block}.cursor-tip{position:absolute;top:5px;left:8px;background:#061014df;color:#d5ffe1;padding:3px 6px;border:1px solid #48624b;border-radius:4px;font:11px ui-monospace,monospace;pointer-events:none;display:none}.waterfall-wrap:hover .cursor-tip{display:block}
     .receiver,.workspace,.radio-controls{display:grid;gap:8px;min-width:0}.workspace{grid-template-columns:minmax(0,1fr)}.spectrum-display{position:relative;display:grid;grid-template-columns:min(40%,720px) minmax(0,1fr);gap:8px}.spectrum-display .lcd{aspect-ratio:128 / 64;position:relative}.spectrum-display .plotbox{position:absolute;grid-area:1 / 2 / 2 / 3;inset:0 0 0 clamp(16px,4vw,96px);height:auto;min-height:0}.receiver{grid-template-columns:minmax(0,1fr);align-items:start}.receiver .signal-heading{margin-top:16px}.console .panel{align-self:start}.spectrum-display .lcd canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.receiver-card{background:#1e1e1e;border:1px solid #474747;border-radius:10px;padding:10px;min-width:0}.receiver-card h2{font-size:12px;color:#bbb;margin:0 0 8px;font-weight:600}.receiver-card .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0}.receiver-card button{background:#303030;color:#eee;border:1px solid #555;border-radius:6px;padding:5px 8px}.receiver-card button.selected{border-color:#00d73b;color:#00e73b}.receiver-card button:disabled{opacity:.4}.receiver-card input[type=range]{accent-color:#00df39;min-width:0;flex:1}.receiver-card .readout{font:700 24px ui-monospace,monospace;color:#00e43b}.receiver-card .small{font-size:11px;color:#b2b2b2}.receiver-card select{background:#303030;color:#eee;border:1px solid #555;border-radius:6px;padding:5px}.meter{height:22px;background:#050505;border:1px solid #424242;position:relative;overflow:hidden}.meter-fill{height:100%;width:0;background:linear-gradient(90deg,#00d72a 0 65%,#f1d235 80%,#f45151)}.meter-scale{display:flex;justify-content:space-between;font:10px ui-monospace,monospace;color:#9cdb9e;margin-top:3px}.receiver-card .zoom{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.receiver-card .zoom button{padding:5px 2px}
     .language{display:flex;align-items:center;gap:5px;font-size:12px;color:#bbb}.language select{background:#313131;color:#eee;border:1px solid #5a5a5a;border-radius:6px;padding:4px}
-    .console{margin-top:8px}.keypad{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(4,48px);gap:4px}
+    .console{margin-top:8px}.keypad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,48px);gap:4px}
     .keypad button,.panel button{background:#313131;color:#e8e8e8;border:1px solid #4b4b4b;border-radius:8px;padding:4px 8px;box-shadow:inset 0 1px #666,0 2px 2px #0006;font-weight:700;transition:background .25s cubic-bezier(.32,.72,0,1),transform .25s cubic-bezier(.32,.72,0,1)}
     .keypad button:hover,.panel button:hover{background:#464646}.keypad button:active,.panel button:active{transform:scale(.98)}
     button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #00df36;outline-offset:2px}
-    button:disabled{opacity:.45;cursor:not-allowed}.keypad .ptt{grid-column:6;grid-row:3/5;background:#3b2929;color:#f3d8d8;font-size:20px;line-height:28px}.keypad .ptt.ready{background:#532b2b}.keypad .ptt.transmitting{background:#a52222;color:#fff}
+    button:disabled{opacity:.45;cursor:not-allowed}.keypad .ptt{background:#3b2929;color:#f3d8d8;touch-action:none;-webkit-touch-callout:none}.keypad .ptt,.keypad .ptt span{-webkit-user-select:none;user-select:none}.keypad .ptt.ready{background:#532b2b}.keypad .ptt.transmitting{background:#a52222;color:#fff}
     .keypad small{display:block;font-size:12px;line-height:16px;font-weight:500;color:#bdbdbd}
     .panel{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:8px}.fields{display:grid;grid-template-rows:repeat(3,48px) 48px;gap:4px}
     .field{display:grid;grid-template-columns:90px minmax(0,1fr) 46px;align-items:center;gap:8px;background:#313131;border:1px solid #444;border-radius:8px;padding:4px 8px;color:#bdbdbd}
@@ -43,7 +43,7 @@
     @media(max-width:520px){.keypad .sound span{display:block;line-height:16px}}
     .note{color:#a9a9a9;font-size:12px;line-height:16px;margin:12px 4px;text-wrap:pretty}
     @media(min-width:1000px){
-      .console{grid-template-columns:minmax(0,1fr) minmax(320px,400px)}
+      .console{grid-template-columns:minmax(0,1fr) minmax(360px,480px)}
       .receiver #preset-list{min-height:0;max-height:160px}
     }
     @media(max-width:620px){.spectrum-display{grid-template-columns:minmax(0,1fr)}.spectrum-display .plotbox{position:relative;grid-area:auto;inset:auto;height:clamp(192px,27vh,288px)}}
@@ -142,10 +142,10 @@
       <div class="radio-controls">
 
       <div id="controls" class="keypad" data-i18n-label="keyboard">
-        <button data-key="SIDE1" data-i18n-label="side1Hint"><span data-i18n="side1">Бок 1</span></button><button data-key="MENU" data-i18n-label="menu">M<small data-i18n="menu">Меню</small></button><button data-key="UP" data-i18n-label="upKey">↑</button><button data-key="DOWN" data-i18n-label="downKey">↓</button><button data-key="EXIT" data-i18n-label="exitKey" data-i18n="exitKey">EXIT</button><button id="tx-lock" type="button" data-i18n-label="txKey">TX 🔒</button>
-        <button data-key="SIDE2" data-i18n-label="side2Hint"><span data-i18n="side2">Бок 2</span></button><button data-key="1" data-i18n-label="bandKey">1<small>BAND</small></button><button data-key="2" data-i18n-label="abKey">2<small>A/B</small></button><button data-key="3" data-i18n-label="vfoKey">3<small>VFO/MR</small></button><button data-key="SCAN" data-i18n-label="scanKey">*<small>SCAN</small></button><button id="scope-toggle" type="button" data-i18n-label="scopeKey">SPECT</button>
-        <button id="receive-sound" class="sound" type="button" aria-pressed="false" disabled>Sound <span aria-hidden="true">🔊</span></button><button data-key="4" data-i18n-label="copyKey">4<small>FC</small></button><button data-key="5" data-i18n-label="scanRangeKey">5<small>SL/SR</small></button><button data-key="6" data-i18n-label="powerKey">6<small>TX PWR</small></button><button data-key="0" data-i18n-label="fmKey">0<small>FM</small></button><button id="ptt" class="ptt" type="button" disabled data-i18n-label="pttKey">PTT</button>
-        <button id="settings-focus" type="button" data-i18n-label="settingsKey">⚙</button><button data-key="7" data-i18n-label="voxKey">7<small>VOX</small></button><button data-key="8" data-i18n-label="reverseKey">8<small>R</small></button><button data-key="9" data-i18n-label="callKey">9<small>CALL</small></button><button data-key="FN" data-i18n-label="functionKey">F<small># 🔒</small></button>
+        <button data-key="SIDE1" data-i18n-label="side1Hint"><span data-i18n="side1">Бок 1</span></button><button data-key="MENU" data-i18n-label="menu">M<small data-i18n="menu">Меню</small></button><button data-key="UP" data-i18n-label="upKey">↑</button><button data-key="DOWN" data-i18n-label="downKey">↓</button><button data-key="EXIT" data-i18n-label="exitKey" data-i18n="exitKey">EXIT</button>
+        <button data-key="SIDE2" data-i18n-label="side2Hint"><span data-i18n="side2">Бок 2</span></button><button data-key="1" data-i18n-label="bandKey">1<small>BAND</small></button><button data-key="2" data-i18n-label="abKey">2<small>A/B</small></button><button data-key="3" data-i18n-label="vfoKey">3<small>VFO/MR</small></button><button data-key="SCAN" data-i18n-label="scanKey">*<small>SCAN</small></button>
+        <button id="receive-sound" class="sound" type="button" aria-pressed="false" disabled>Sound <span aria-hidden="true">🔊</span></button><button data-key="4" data-i18n-label="copyKey">4<small>FC</small></button><button data-key="5" data-i18n-label="scanRangeKey">5<small>SL/SR</small></button><button data-key="6" data-i18n-label="powerKey">6<small>TX PWR</small></button><button data-key="0" data-i18n-label="fmKey">0<small>FM</small></button>
+        <button id="ptt" class="ptt" type="button" disabled data-i18n-label="pttKey"><span aria-hidden="true">🎙️</span> PTT</button><button data-key="7" data-i18n-label="voxKey">7<small>VOX</small></button><button data-key="8" data-i18n-label="reverseKey">8<small>R</small></button><button data-key="9" data-i18n-label="callKey">9<small>CALL</small></button><button data-key="FN" data-i18n-label="functionKey">F<small># 🔒</small></button>
       </div>
       </div>
       <div class="panel" data-i18n-label="settingsKey">
@@ -177,35 +177,96 @@ const mute = document.getElementById('mute');
 rxAudio.volume = Number(document.getElementById('volume').value) / 100;
 let audioWasReady = false;
 let receiveRequested = false;
-let receiveWasPlaying = false;
 let switchingToSound = false;
+let reloadReceiveStream = false;
+let receiveRetry;
+let receivePlaying = false;
+
+function radioTransmitting() {
+  return Boolean(transmit || radioSnapshot?.tx_active || radioSnapshot?.tx_restoring);
+}
+
+function canReceiveAudio() {
+  return receiveRequested && audioWasReady && !radioTransmitting() && !scanning;
+}
+
+function retryReceiveAudio() {
+  if (!canReceiveAudio() || receiveRetry) return;
+  receiveRetry = setTimeout(() => {
+    receiveRetry = undefined;
+    if (!canReceiveAudio()) return;
+    reloadReceiveStream = true;
+    startReceiveAudio();
+  }, 12000);
+}
 
 function updateSoundButton() {
-  soundButton.disabled = !audioWasReady || Boolean(txId) || switchingToSound;
-  soundButton.setAttribute('aria-pressed', String(!rxAudio.paused && !rxAudio.muted));
+  soundButton.disabled = radioTransmitting() || switchingToSound;
+  soundButton.setAttribute('aria-pressed', String(receivePlaying && !rxAudio.muted));
+  soundButton.setAttribute('aria-busy', String(canReceiveAudio() && !receivePlaying));
 }
 
 async function startReceiveAudio() {
-  if (rxAudio.error || rxAudio.ended) rxAudio.load();
+  if (reloadReceiveStream || rxAudio.error || rxAudio.ended) {
+    reloadReceiveStream = false;
+    rxAudio.load();
+  }
   try {
     await rxAudio.play();
   } catch (error) {
-    if (error.name !== 'AbortError') {
+    if (error.name === 'NotAllowedError') {
       receiveRequested = false;
       message.textContent = t('audioPlaybackError');
+    } else if (error.name !== 'AbortError') {
+      retryReceiveAudio();
     }
   }
 }
 
-function pauseReceiveAudio() {
-  receiveRequested = false;
-  rxAudio.pause();
+function requestReceiveAudio() {
+  receiveRequested = true;
+  mute.checked = false;
+  rxAudio.muted = false;
+  updateSoundButton();
+  return startReceiveAudio();
 }
 
-for (const event of ['playing', 'pause', 'ended', 'volumechange', 'error']) {
-  rxAudio.addEventListener(event, updateSoundButton);
+function pauseReceiveAudio() {
+  receiveRequested = false;
+  syncReceiveAudio();
+  updateSoundButton();
 }
-let txId=null,micStream=null,audioContext=null,processor=null,txQueue=Promise.resolve(),txStarting=false,pttHeld=false;
+
+function syncReceiveAudio() {
+  if (canReceiveAudio()) {
+    if (rxAudio.paused && !receiveRetry) startReceiveAudio();
+  } else {
+    clearTimeout(receiveRetry);
+    receiveRetry = undefined;
+    if (!switchingToSound && !rxAudio.paused) {
+      reloadReceiveStream = true;
+      rxAudio.pause();
+    }
+  }
+}
+
+rxAudio.addEventListener('volumechange', updateSoundButton);
+for (const event of ['pause', 'ended', 'waiting', 'error', 'emptied']) {
+  rxAudio.addEventListener(event, () => {
+    receivePlaying = false;
+    updateSoundButton();
+  });
+}
+for (const event of ['ended', 'error', 'stalled', 'waiting']) {
+  rxAudio.addEventListener(event, retryReceiveAudio);
+}
+rxAudio.addEventListener('playing', () => {
+  receivePlaying = true;
+  clearTimeout(receiveRetry);
+  receiveRetry = undefined;
+  updateSoundButton();
+});
+let txId = null, transmit = null;
 let sweepCenter=145.5,sweepSpan=1,sweepBins=25,lastSpectrum=null;
 const words={en:{language:'Language',keyboard:'Keyboard',modulation:'Modulation',modeNote:'FM, AM and USB are supported by this firmware. CW, LSB and AMsync are unavailable.',volume:'Volume',mute:'Mute',signal:'Signal level',recordStart:'● Record',recordNote:'Record received audio in browser',blindView:'Blind view',frequency:'Frequency',span:'Span',points:'Points',analyzer:'Analyzer',stop:'Stop',bars:'Bars',line:'Line',waterfall:'Waterfall',normalize:'Normalize',receive:'Receive',side1:'Side 1',side2:'Side 2',menu:'Menu',scanHint:'Latest sweep',noRadio:'Radio disconnected',lastSweep:'Latest sweep',scan:'Scanning',recordStop:'■ Stop recording',recordingUnsupported:'Recording is not supported by this browser',clickStart:'Start analyzer before tuning from waterfall',noData:'No scan data',},ru:{language:'Язык',keyboard:'Клавиатура',modulation:'Модуляция',modeNote:'Прошивка поддерживает FM, AM и USB. CW, LSB и AMsync недоступны.',volume:'Громкость',mute:'Без звука',signal:'Уровень сигнала',recordStart:'● Запись',recordNote:'Запись принимаемого звука в браузере',blindView:'Без водопада',frequency:'Частота',span:'Полоса',points:'Точек',analyzer:'Анализатор',stop:'Стоп',bars:'Столбцы',line:'Линия',waterfall:'Водопад',normalize:'Норм.',receive:'Приём',side1:'Бок 1',side2:'Бок 2',menu:'Меню',scanHint:'Последнее измерение',noRadio:'Рация не подключена',lastSweep:'Последнее измерение',scan:'Сканирование',recordStop:'■ Остановить запись',recordingUnsupported:'Браузер не поддерживает запись',clickStart:'Сначала включите анализатор',noData:'Нет данных сканирования',},fr:{language:'Langue',keyboard:'Clavier',modulation:'Modulation',modeNote:'Cette version prend en charge FM, AM et USB. CW, LSB et AMsync indisponibles.',volume:'Volume',mute:'Muet',signal:'Niveau du signal',recordStart:'● Enregistrer',recordNote:'Enregistrement audio dans le navigateur',blindView:'Vue sans cascade',frequency:'Fréquence',span:'Bande',points:'Points',analyzer:'Analyseur',stop:'Arrêter',bars:'Barres',line:'Ligne',waterfall:'Cascade',normalize:'Normaliser',receive:'Réception',side1:'Latéral 1',side2:'Latéral 2',menu:'Menu',scanHint:'Dernier balayage',noRadio:'Radio déconnectée',lastSweep:'Dernier balayage',scan:'Balayage',recordStop:'■ Arrêter',recordingUnsupported:'Enregistrement non pris en charge',clickStart:'Démarrez l’analyseur avant le réglage',noData:'Aucune donnée',},de:{language:'Sprache',keyboard:'Tastatur',modulation:'Modulation',modeNote:'Diese Firmware unterstützt FM, AM und USB. CW, LSB und AMsync sind nicht verfügbar.',volume:'Lautstärke',mute:'Stumm',signal:'Signalpegel',recordStart:'● Aufnehmen',recordNote:'Empfang im Browser aufnehmen',blindView:'Ohne Wasserfall',frequency:'Frequenz',span:'Bandbreite',points:'Punkte',analyzer:'Analysator',stop:'Stopp',bars:'Balken',line:'Linie',waterfall:'Wasserfall',normalize:'Normieren',receive:'Empfang',side1:'Seite 1',side2:'Seite 2',menu:'Menü',scanHint:'Letzter Scan',noRadio:'Funkgerät getrennt',lastSweep:'Letzter Scan',scan:'Scan',recordStop:'■ Aufnahme stoppen',recordingUnsupported:'Aufnahme wird nicht unterstützt',clickStart:'Vor dem Abstimmen Analysator starten',noData:'Keine Scandaten',},zh:{language:'语言',keyboard:'键盘',modulation:'调制',modeNote:'此固件支持 FM、AM 和 USB。不支持 CW、LSB、AMsync。',volume:'音量',mute:'静音',signal:'信号强度',recordStart:'● 录音',recordNote:'在浏览器录制接收音频',blindView:'隐藏瀑布图',frequency:'频率',span:'频宽',points:'点数',analyzer:'分析仪',stop:'停止',bars:'柱状',line:'曲线',waterfall:'瀑布图',normalize:'归一化',receive:'接收',side1:'侧键1',side2:'侧键2',menu:'菜单',scanHint:'最近扫描',noRadio:'电台未连接',lastSweep:'最近扫描',scan:'扫描中',recordStop:'■ 停止录音',recordingUnsupported:'浏览器不支持录音',clickStart:'请先启动分析仪',noData:'没有扫描数据',},es:{language:'Idioma',keyboard:'Teclado',modulation:'Modulación',modeNote:'Este firmware admite FM, AM y USB. CW, LSB y AMsync no están disponibles.',volume:'Volumen',mute:'Silencio',signal:'Nivel de señal',recordStart:'● Grabar',recordNote:'Grabar audio recibido en el navegador',blindView:'Vista sin cascada',frequency:'Frecuencia',span:'Banda',points:'Puntos',analyzer:'Analizador',stop:'Detener',bars:'Barras',line:'Línea',waterfall:'Cascada',normalize:'Normalizar',receive:'Recepción',side1:'Lateral 1',side2:'Lateral 2',menu:'Menú',scanHint:'Último barrido',noRadio:'Radio desconectada',lastSweep:'Último barrido',scan:'Barrido',recordStop:'■ Detener grabación',recordingUnsupported:'El navegador no admite grabación',clickStart:'Inicia el analizador antes de sintonizar',noData:'Sin datos',}};
 Object.assign(words.en, {
@@ -468,7 +529,7 @@ document.getElementById('language').addEventListener('change', event => {
 });
 applyLanguage();
 function colorFor(value){const stops=[[2,4,28],[38,0,95],[170,0,220],[255,40,190],[255,220,50],[255,255,220]];const p=Math.max(0,Math.min(1,value))*5,i=Math.min(4,Math.floor(p)),f=p-i;return 'rgb('+stops[i].map((v,k)=>Math.round(v+(stops[i+1][k]-v)*f)).join(',')+')'}
-function drawSpectrum(s){if(!s)return;lastSpectrum=s;if(!inputsInitialized){centerInput.value=s.center_mhz;spanInput.value=s.requested_span_mhz??s.span_mhz;binsInput.value=s.bins;binsInput.dispatchEvent(new Event('input'));inputsInitialized=true}scanning=!!s.active;scanStart.disabled=!isOperator||!online||!!txId||presetRadioBusy;scanStop.disabled=!isOperator||!online||!scanning||presetRadioBusy;
+function drawSpectrum(s){if(!s)return;lastSpectrum=s;if(!inputsInitialized){centerInput.value=s.center_mhz;spanInput.value=s.requested_span_mhz??s.span_mhz;binsInput.value=s.bins;binsInput.dispatchEvent(new Event('input'));inputsInitialized=true}scanning=!!s.active;scanStart.disabled=!isOperator||!online||!!txId||presetRadioBusy;scanStop.disabled=!isOperator||!online||(!s.preparing&&(!scanning||presetRadioBusy));
 const range=[s.center_mhz,s.span_mhz,s.bins,s.run_id].join(':');if(range!==lastRange){lastRange=range;lastSeq=-1;specCtx.fillStyle='#000';specCtx.fillRect(0,0,800,130);wfCtx.fillStyle='#000';wfCtx.fillRect(0,0,800,184)}
 const low=s.center_mhz-s.span_mhz/2,high=s.center_mhz+s.span_mhz/2;sweepCenter=s.center_mhz;sweepSpan=s.span_mhz;sweepBins=s.bins;const axis=document.getElementById('frequency-axis');axis.replaceChildren();for(let i=0;i<=4;i++){const x=low+(high-low)*i/4,el=document.createElement('span');el.style.left=(i*25)+'%';el.textContent=x.toFixed(3);axis.append(el)}if(!Array.isArray(s.levels)||s.levels.length!==s.bins||s.seq===lastSeq)return;lastSeq=s.seq;const levels=s.levels,sorted=[...levels].sort((a,b)=>a-b),floor=normalize?sorted[Math.floor(sorted.length*.35)]-2:0;
 specCtx.fillStyle='#000';specCtx.fillRect(0,0,800,130);const height=v=>Math.max(2,Math.min(120,(v-floor)/45*120));if(plotMode==='bars'){levels.forEach((v,i)=>{const x0=Math.floor(i*800/levels.length),x1=Math.ceil((i+1)*800/levels.length);specCtx.fillStyle=colorFor((v-floor)/45);specCtx.fillRect(x0,130-height(v),Math.max(1,x1-x0-1),height(v))})}else{specCtx.beginPath();levels.forEach((v,i)=>{const x=i*800/(levels.length-1),y=130-height(v);i?specCtx.lineTo(x,y):specCtx.moveTo(x,y)});specCtx.strokeStyle='#00ed38';specCtx.lineWidth=2;specCtx.stroke()}
@@ -480,31 +541,30 @@ let lastLcdFrame = null;
 function refresh() {
   if (!radioSnapshot) return;
   const data = radioSnapshot;
-  if (data.audio_ready && !audioWasReady && receiveRequested && !txId && rxAudio.paused) {
-    startReceiveAudio();
-  }
   audioWasReady = Boolean(data.audio_ready);
   online = Boolean(data.online);
   screenOnly = Boolean(data.screen_only);
-  const enteringSpectrum = Boolean(data.spectrum?.active) && !scanning;
   scanning = Boolean(data.spectrum?.active);
-  if (enteringSpectrum && !switchingToSound) pauseReceiveAudio();
+  syncReceiveAudio();
   updateSoundButton();
   txEnabled = isOperator && Boolean(data.tx_enabled);
-  state.textContent = online ? (data.tx_active ? t('transmitting') : scanning ? t('scan')
+  state.textContent = online ? (data.tx_preparing ? 'PTT · FM' : data.tx_active ? t('transmitting')
+    : data.tx_restoring ? 'PTT · RX' : scanning ? t('scan')
     : ['RX', 'TX'].includes(data.mode) ? data.mode : t(screenOnly ? 'screenOnly' : 'radioReady'))
     : t(data.transport_connected ? 'radioUnresponsive' : data.multiple_serial_ports ? 'multipleSerial' : 'noSerial');
   dot.classList.toggle('online', online);
-  editable.forEach(control => control.disabled = screenOnly || !isOperator || !online || Boolean(txId) || Boolean(data.preset_busy));
+  editable.forEach(control => control.disabled = screenOnly || !isOperator || !online || radioTransmitting() || Boolean(data.preset_busy));
   buttons.forEach(button => button.disabled ||= scanning);
-  document.querySelectorAll('[data-mode]').forEach(button => button.disabled ||= scanning);
-  ptt.disabled = !online || !txEnabled || scanning || Boolean(data.preset_busy);
-  presetRadioBusy = Boolean(data.tx_active || data.preset_busy);
+  document.querySelectorAll('[data-mode]').forEach(button => {
+    button.disabled ||= scanning || Boolean(data.preset_busy);
+    button.classList.toggle('selected', button.dataset.mode === data.modulation_applied);
+  });
+  ptt.disabled = !online || !txEnabled || scanning || Boolean(data.tx_restoring)
+    || (data.tx_active ? !transmit : Boolean(data.preset_busy));
+  if (ptt.disabled && transmit && !transmit.cancelled) stopTransmit();
+  presetRadioBusy = Boolean(data.tx_active || data.tx_restoring || data.preset_busy);
   updatePresetButtons();
   ptt.classList.toggle('ready', !ptt.disabled);
-  document.getElementById('tx-lock').textContent = txEnabled ? 'TX ♢' : 'TX 🔒';
-  document.getElementById('tx-lock').disabled = screenOnly || !isOperator;
-  document.getElementById('scope-toggle').disabled = screenOnly;
   if (!data.screen_b64 || data.screen_b64 !== lastLcdFrame) {
     drawLcd(data.screen_b64);
     lastLcdFrame = data.screen_b64;
@@ -539,9 +599,11 @@ function connectRadioEvents() {
     radioSnapshot = null;
     online = false;
     audioWasReady = false;
+    syncReceiveAudio();
     updateSoundButton();
     editable.forEach(control => control.disabled = true);
     ptt.disabled = true;
+    stopTransmit();
     dot.classList.remove('online');
     state.textContent = t('serverDown');
     updatePresetButtons();
@@ -723,7 +785,6 @@ function showTunedPreset(preset, reveal) {
   if (!preset) return;
   highlightPreset(preset.id, reveal);
   setFrequency(preset.frequency_mhz);
-  document.querySelectorAll('[data-mode]').forEach(button => button.classList.toggle('selected', button.dataset.mode === preset.mode));
 }
 
 function updateChannelScan(status = {}) {
@@ -864,7 +925,8 @@ presetList.onclick = async event => {
   if (!id || presetRequestPending) return;
   highlightPreset(id);
   presetStatus.textContent = '';
-  if (screenOnly || scanAI.active) return;
+  if (!online || radioTransmitting() || screenOnly || scanAI.active) return;
+  void requestReceiveAudio();
   presetRequestPending = true;
   updatePresetButtons();
   try {
@@ -895,31 +957,31 @@ window.addEventListener('focus', loadPresets);
 loadPresets();
 
 async function postCommand(path,body){if(!isOperator)return;const r=await fetch('/api/radio/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-SDR-Control':'1'},body:JSON.stringify(body)});if(!r.ok)throw Error('Команда не отправлена: '+r.status)}
-document.getElementById('controls').addEventListener('click',async e=>{const key=e.target.closest('button[data-key]')?.dataset.key;if(!key||!online||scanning||txId)return;message.textContent='';try{await postCommand('key',{key})}catch(err){message.textContent=err.message}});
+document.getElementById('controls').addEventListener('click',async e=>{const key=e.target.closest('button[data-key]')?.dataset.key;if(!key||!online||scanning||radioTransmitting()||radioSnapshot?.preset_busy)return;message.textContent='';try{await postCommand('key',{key})}catch(err){message.textContent=err.message}});
 scanStart.addEventListener('click',async()=>{const center=Number(centerInput.value),span=Number(spanInput.value),rawBins=Number(binsInput.value),bins=rawBins===0?0:Math.max(3,rawBins|1);if(!Number.isFinite(center)||center-span/2<50||center+span/2>600){message.textContent='Диапазон должен быть от 50 до 600 МГц';return}message.textContent='';try{if(bins===0)await postCommand('scan',{action:'stop'});else await postCommand('scan',{action:'start',center_mhz:center,span_mhz:span,bins});refresh()}catch(err){message.textContent=err.message}});
 binsInput.addEventListener('input',()=>{const value=Number(binsInput.value);document.getElementById('bins-value').textContent=value===0?'Стоп':Math.max(3,value|1)});
 scanStop.addEventListener('click',async()=>{message.textContent='';try{await postCommand('scan',{action:'stop'});refresh()}catch(err){message.textContent=err.message}});
-let selectedFrequency=145.5;function setFrequency(f){selectedFrequency=Math.max(50,Math.min(600,f));centerInput.value=selectedFrequency.toFixed(5);document.getElementById('selected-frequency').textContent=selectedFrequency.toFixed(5)+' MHz'}
+function setFrequency(frequency) {
+  const display = frequency.toFixed(5);
+  if (frequency >= 50) centerInput.value = display;
+  document.getElementById('selected-frequency').textContent = display + ' MHz';
+}
 waterfall.addEventListener('pointermove',e=>{const r=waterfall.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),i=Math.min(sweepBins-1,Math.round(x*(sweepBins-1))),f=sweepCenter-sweepSpan/2+i*sweepSpan/(sweepBins-1);document.getElementById('crosshair').style.left=(x*100)+'%';document.getElementById('cursor-tip').textContent=f.toFixed(5)+' MHz · RSSI '+(lastSpectrum?.levels?.[i]??'—');waterfall.dataset.hoverFrequency=f});waterfall.addEventListener('click',async()=>{if(!isOperator)return;const f=Number(waterfall.dataset.hoverFrequency);setFrequency(f);if(!online){message.textContent=t('noRadio');return}if(!scanning){message.textContent=t('clickStart');return}try{await postCommand('tune',{frequency_mhz:f});message.textContent='';refresh()}catch(e){message.textContent=e.message}});
-for(const b of document.querySelectorAll('[data-mode]'))b.onclick=async()=>{try{await postCommand('modulation',{mode:b.dataset.mode});document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('selected',x===b));message.textContent=''}catch(e){message.textContent=e.message}};
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=async()=>{try{await postCommand('modulation',{mode:b.dataset.mode});message.textContent=''}catch(e){message.textContent=e.message}};
 document.querySelector('#volume').oninput=e=>rxAudio.volume=Number(e.target.value)/100;mute.onchange=e=>rxAudio.muted=e.target.checked;
 let recorder,recordChunks=[];document.querySelector('#record').onclick=()=>{const b=document.querySelector('#record');if(recorder?.state==='recording'){recorder.stop();b.textContent=t('recordStart');return}const stream=rxAudio.captureStream?.();if(!stream||!window.MediaRecorder){message.textContent=t('recordingUnsupported');return}recordChunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)recordChunks.push(e.data)};recorder.onstop=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob(recordChunks,{type:recorder.mimeType}));a.href=url;a.download='sdr-recording.webm';a.click();URL.revokeObjectURL(url)};recorder.start();b.textContent=t('recordStop')};
-document.getElementById('scope-toggle').onclick=()=>document.querySelector('.panel').scrollIntoView({behavior:'smooth'});
 soundButton.onclick = async () => {
   const stopChannelScan = Boolean(channelScan.active);
-  const stopAnalyzer = scanning && isOperator;
-  if (!stopChannelScan && !stopAnalyzer && !rxAudio.paused && !rxAudio.muted) {
+  const stopAnalyzer = isOperator && (scanning || radioSnapshot?.spectrum?.preparing);
+  if (!stopChannelScan && !stopAnalyzer && receiveRequested && !rxAudio.muted) {
     pauseReceiveAudio();
     return;
   }
   message.textContent = '';
-  receiveRequested = true;
-  mute.checked = false;
-  rxAudio.muted = false;
   switchingToSound = stopChannelScan || stopAnalyzer;
   updateSoundButton();
   // Call play during the click so the browser can grant audio playback.
-  const playback = startReceiveAudio();
+  const playback = requestReceiveAudio();
   try {
     if (stopChannelScan) await presetAPI('/scan', {action: 'stop'});
     else if (stopAnalyzer) await postCommand('scan', {action: 'stop'});
@@ -931,19 +993,167 @@ soundButton.onclick = async () => {
   }
   await playback;
 };
-document.getElementById('settings-focus').onclick=()=>centerInput.focus();
-document.getElementById('tx-lock').onclick=()=>{message.textContent=t(txEnabled ? 'txKey' : 'txUnavailable')};
 for(const [id,mode] of [['view-bars','bars'],['view-line','line']])document.getElementById(id).onclick=()=>{plotMode=mode;document.getElementById('view-bars').classList.toggle('selected',mode==='bars');document.getElementById('view-line').classList.toggle('selected',mode==='line');lastSeq=-1};
 document.getElementById('view-waterfall').onclick=e=>{showWaterfall=!showWaterfall;waterfall.style.display=showWaterfall?'block':'none';e.currentTarget.classList.toggle('selected',showWaterfall);e.currentTarget.setAttribute('aria-pressed',String(showWaterfall))};
 document.getElementById('normalize').onclick=e=>{normalize=!normalize;e.currentTarget.classList.toggle('selected',normalize);lastSeq=-1};
 function pcmFrom(input,sampleRate){const ratio=sampleRate/22050,count=Math.floor(input.length/ratio),out=new Int16Array(count);for(let i=0;i<count;i++){const v=Math.max(-1,Math.min(1,input[Math.floor(i*ratio)]));out[i]=Math.round(v*32767)}return out.buffer}
-async function stopTransmit(){pttHeld=false;processor?.disconnect();processor=null;if(audioContext){await audioContext.close().catch(()=>{});audioContext=null}micStream?.getTracks().forEach(t=>t.stop());micStream=null;const id=txId;txId=null;ptt.classList.remove('transmitting');if(id)fetch('/api/radio/tx/stop',{method:'POST',headers:{'X-SDR-Control':'1','X-TX-ID':id},keepalive:true}).catch(()=>{});if(receiveWasPlaying){receiveWasPlaying=false;startReceiveAudio()}refresh()}
-async function startTransmit(){if(txStarting||txId||!txEnabled||!online||scanning)return;txStarting=true;message.textContent=t('requestMic');try{micStream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});if(!pttHeld){micStream.getTracks().forEach(t=>t.stop());micStream=null;return}audioContext=new AudioContext();await audioContext.resume();const source=audioContext.createMediaStreamSource(micStream);processor=audioContext.createScriptProcessor(4096,1,1);const silent=audioContext.createGain();silent.gain.value=0;source.connect(processor);processor.connect(silent);silent.connect(audioContext.destination);const r=await fetch('/api/radio/tx/start',{method:'POST',headers:{'X-SDR-Control':'1'}});if(!r.ok)throw Error('Передача недоступна: '+r.status);txId=(await r.json()).id;if(!pttHeld){await stopTransmit();return}receiveWasPlaying=!rxAudio.paused;rxAudio.pause();ptt.classList.add('transmitting');message.textContent=t('releasePTT');txQueue=Promise.resolve();processor.onaudioprocess=e=>{if(!txId)return;const data=pcmFrom(e.inputBuffer.getChannelData(0),audioContext.sampleRate),id=txId;txQueue=txQueue.then(async()=>{if(!txId||txId!==id)return;const res=await fetch('/api/radio/tx/audio',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-SDR-Control':'1','X-TX-ID':id},body:data});if(!res.ok)throw Error('Аудиопоток прерван: '+res.status)}).catch(err=>{message.textContent=err.message;stopTransmit()})}}catch(err){message.textContent=err.message;await stopTransmit()}finally{txStarting=false}}
-ptt.addEventListener('pointerdown',e=>{if(ptt.disabled)return;pttHeld=true;ptt.setPointerCapture(e.pointerId);startTransmit()});
-ptt.addEventListener('pointerup',stopTransmit);ptt.addEventListener('pointercancel',stopTransmit);ptt.addEventListener('lostpointercapture',()=>{if(pttHeld)stopTransmit()});
-ptt.addEventListener('keydown',e=>{if((e.code==='Space'||e.code==='Enter')&&!e.repeat){e.preventDefault();pttHeld=true;startTransmit()}});
-ptt.addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='Enter'){e.preventDefault();stopTransmit()}});
-window.addEventListener('blur',()=>{if(pttHeld||txId)stopTransmit()});
+function releaseTransmit(id) {
+  return fetch('/api/radio/tx/stop', {
+    method: 'POST', headers: {'X-SDR-Control': '1', 'X-TX-ID': id}, keepalive: true,
+    signal: AbortSignal.timeout(2000)
+  }).catch(() => {});
+}
+
+function stopTransmit(error) {
+  const session = transmit;
+  if (!session || session.cancelled) return;
+  session.cancelled = true;
+  if (error) message.textContent = error.message;
+  else message.textContent = '';
+  if (txId) session.release = releaseTransmit(txId);
+  txId = null;
+  session.abort.abort();
+  session.stream?.getTracks().forEach(track => track.stop());
+  if (session.processor) {
+    session.processor.port.onmessage = null;
+    session.processor.port.close();
+    session.processor.disconnect();
+  }
+  session.context?.close().catch(() => {});
+  ptt.classList.remove('transmitting');
+  updateSoundButton();
+  if (!session.starting) {
+    Promise.resolve(session.release).finally(() => {
+      if (transmit === session) transmit = null;
+      syncReceiveAudio();
+      updateSoundButton();
+    });
+  }
+}
+
+async function startTransmit() {
+  if (transmit || ptt.disabled) return;
+  const session = {
+    starting: true, cancelled: false, abort: new AbortController(),
+    queue: Promise.resolve(), pending: 0
+  };
+  transmit = session;
+  syncReceiveAudio();
+  updateSoundButton();
+  message.textContent = t('requestMic');
+  try {
+    const context = session.context = new AudioContext();
+    const resumeContext = context.resume();
+    resumeContext.catch(() => {});
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true}
+    });
+    if (session.cancelled) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    session.stream = stream;
+    for (const track of stream.getAudioTracks()) {
+      track.addEventListener('ended', () => {
+        if (transmit === session) stopTransmit();
+      });
+    }
+    await resumeContext;
+    if (session.cancelled) return;
+    await context.audioWorklet.addModule('/api/radio/tx/worklet.js');
+    if (session.cancelled) return;
+    const source = context.createMediaStreamSource(stream);
+    const processor = session.processor = new AudioWorkletNode(context, 'sdr-microphone', {
+      channelCount: 1, channelCountMode: 'explicit'
+    });
+    const silent = context.createGain();
+    silent.gain.value = 0;
+
+    const response = await fetch('/api/radio/tx/start', {
+      method: 'POST', headers: {'X-SDR-Control': '1'}, signal: session.abort.signal
+    });
+    if (!response.ok) {
+      const type = response.headers.get('Content-Type');
+      const detail = type?.startsWith('text/plain') ? await response.text() : '';
+      throw Error(detail || t('txUnavailable') + ' (' + response.status + ')');
+    }
+    const {id} = await response.json();
+    if (session.cancelled) {
+      await releaseTransmit(id);
+      return;
+    }
+    txId = id;
+    processor.port.onmessage = event => {
+      if (session.cancelled) return;
+      if (session.pending >= 6) {
+        stopTransmit(Error(t('txUnavailable')));
+        return;
+      }
+      const data = pcmFrom(event.data, context.sampleRate);
+      session.pending++;
+      session.queue = session.queue.then(async () => {
+        if (session.cancelled) return;
+        const result = await fetch('/api/radio/tx/audio', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/octet-stream', 'X-SDR-Control': '1', 'X-TX-ID': id},
+          body: data, signal: session.abort.signal
+        });
+        if (!result.ok) throw Error(t('txUnavailable') + ' (' + result.status + ')');
+        if (session.cancelled) return;
+        ptt.classList.add('transmitting');
+        message.textContent = t('releasePTT');
+      }).catch(error => {
+        if (!session.cancelled) stopTransmit(error);
+      }).finally(() => session.pending--);
+    };
+    processor.onprocessorerror = () => {
+      if (!session.cancelled) stopTransmit(Error(t('txUnavailable')));
+    };
+    source.connect(processor);
+    processor.connect(silent);
+    silent.connect(context.destination);
+  } catch (error) {
+    if (!session.cancelled) stopTransmit(error);
+  } finally {
+    session.starting = false;
+    if (session.cancelled) {
+      await session.release;
+      if (transmit === session) transmit = null;
+      syncReceiveAudio();
+      updateSoundButton();
+    }
+  }
+}
+
+ptt.addEventListener('pointerdown', event => {
+  if (ptt.disabled || !event.isPrimary || event.button !== 0 || transmit) return;
+  event.preventDefault();
+  ptt.setPointerCapture(event.pointerId);
+  startTransmit();
+});
+ptt.addEventListener('contextmenu', event => event.preventDefault());
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  ptt.addEventListener(type, event => {
+    if (event.isPrimary) stopTransmit();
+  });
+}
+ptt.addEventListener('keydown', event => {
+  if (event.code !== 'Space' && event.code !== 'Enter') return;
+  event.preventDefault();
+  if (!event.repeat) startTransmit();
+});
+ptt.addEventListener('keyup', event => {
+  if (event.code !== 'Space' && event.code !== 'Enter') return;
+  event.preventDefault();
+  stopTransmit();
+});
+window.addEventListener('blur', () => {
+  if (transmit?.stream) stopTransmit();
+});
+window.addEventListener('pagehide', () => stopTransmit());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopTransmit();
+});
 if (isOperator) loadScanAILog();
 connectRadioEvents();
 </script>

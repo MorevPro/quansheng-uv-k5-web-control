@@ -94,6 +94,7 @@ Leave the adapter’s power pin and the radio’s 3.5 mm tip open. The 3.5 mm sl
 - [audio-server.mjs](audio-server.mjs) is the main engine. Node.js handles sign-in, serves the panel and sends commands to the Python bridge. FFmpeg streams received audio and handles microphone audio for PTT when enabled.
 - [dock_bridge.py](dock_bridge.py) sends commands to the radio and reads its screen and spectrum. It connects directly over USB by default. [QDNH](https://github.com/nicsure/QDNH) is an optional local serial host.
 - [control.html](control.html) is the browser interface. It shows the radio screen, audio controls, frequency list and waterfall.
+- [tx-worklet.js](tx-worklet.js) captures microphone samples for PTT in the browser's AudioWorklet.
 
 ## Web development
 
@@ -101,6 +102,7 @@ Edit `control.html` for the layout, controls and translations. Edit `audio-serve
 
 ```sh
 node --check audio-server.mjs
+node --check tx-worklet.js
 python3 -m py_compile dock_bridge.py
 mkdir -p .local-state
 STATE_DIRECTORY="$PWD/.local-state" CONTROL_PASSWORD=operator-demo USER_PASSWORD=user-demo node audio-server.mjs
@@ -118,7 +120,7 @@ sudo useradd --system --home-dir /opt/sdr-audio --shell /usr/sbin/nologin sdr-au
 sudo install -d /opt/sdr-audio
 sudo install -m 0600 sdr-control.env.example /etc/sdr-control.env
 sudoedit /etc/sdr-control.env
-sudo install -m 0644 audio-server.mjs scan-ai.mjs control.html dock_bridge.py frequency-presets.json /opt/sdr-audio/
+sudo install -m 0644 audio-server.mjs scan-ai.mjs control.html tx-worklet.js dock_bridge.py frequency-presets.json /opt/sdr-audio/
 sudo install -m 0644 sdr-audio.service /etc/systemd/system/
 sudo sync -f /opt/sdr-audio
 sudo systemctl daemon-reload
@@ -126,11 +128,18 @@ sudo systemctl enable sdr-audio
 sudo systemctl restart sdr-audio
 ```
 
-Set two distinct passwords, `CONTROL_PASSWORD` for the operator and `USER_PASSWORD` for the viewer. With `SERIAL_DEVICE=auto`, the server finds a single USB serial adapter and reconnects when it is plugged back in. With several adapters, set `SERIAL_DEVICE` explicitly. Find audio devices with `arecord -L` and `aplay -L`.
+Set two distinct passwords, `CONTROL_PASSWORD` for the operator and `USER_PASSWORD` for the viewer. With `SERIAL_DEVICE=auto`, the server finds a single USB serial adapter and reconnects when it is plugged back in. For several adapters or a wired onboard UART, set `SERIAL_DEVICE` to the corresponding Linux device, such as `/dev/ttyS0`. Verify the board's pinout and signal voltage before wiring an onboard UART. Find the capture and playback devices with `arecord -L` and `aplay -L`.
 
 Use [nginx.example.conf](nginx.example.conf) to forward HTTPS to `127.0.0.1:8090`. Set your domain and certificate paths, then run `sudo nginx -t` and `sudo systemctl reload nginx`. Check the service with `curl http://127.0.0.1:8090/healthz`. The `online` field reports the radio link and `audio` reports the receive stream.
 
-Open the site root and enter either password. The operator can edit the shared list and control the radio. Viewers can listen, tune or scan using the list, and manage favorites in their browser. The PTT button is disabled for viewers. To use PTT as the operator, connect the transmit audio path, set `TX_ALSA_DEVICE` and `TX_ENABLED=1`, then grant the browser microphone access. Running the spectrum sweep on the UV-K5 temporarily interrupts receive audio.
+Open the site root and enter either password. The operator can edit the shared list and control the radio. Viewers can listen, tune or scan using the list, and manage favorites in their browser. The PTT button is disabled for viewers.
+
+### Receive and transmit
+
+- Click **Sound** or select a channel to start playback. Allow a few seconds for the MP3 stream to buffer. **Sound** highlights when playback starts. The panel reconnects after a stalled stream and resumes audio after PTT or a spectrum sweep ends.
+- For PTT, wire the configured ALSA playback output to the radio's microphone input. Set `RADIO_PROTOCOL=dock`, `TX_ENABLED=1` and `TX_ALSA_DEVICE`, then open the panel over HTTPS and grant microphone access. Hold **🎙️ PTT** until it turns red. The server switches the radio to FM before keying it over UART and sends browser microphone audio through the ALSA output. Release PTT to return to the previous receive modulation.
+- If PTT preparation fails, the panel reports the reason returned by the server, such as an unavailable audio output or a lost UART connection. To check receive audio separately, open `/live.mp3` while signed in.
+- The spectrum analyzer, channel scanner and Scan AI save the radio's squelch setting, set SQL to zero and restore the saved level when scanning finishes or is stopped. The UV-K5 mutes receive audio during the spectrum sweep.
 
 Optional QDNH setup uses [qdnh.service](qdnh.service), [start-qdnh.py](start-qdnh.py) and the [systemd drop-in](sdr-audio-qdnh.conf). Install QDNH and its .NET runtime under `/opt/qdnh/app/` and `/opt/qdnh/dotnet/`, put the launcher in `/opt/qdnh/` and set `SERIAL_DEVICE` to a specific port. Install the service and put the drop-in in `/etc/systemd/system/sdr-audio.service.d/` before reloading systemd and restarting the panel.
 
@@ -149,5 +158,6 @@ Use Node.js 22 or newer and the Quansheng Dock radio protocol.
 The operator panel starts continuous scanning with **Scan AI**. It captures
 60 seconds on a detected frequency and immediately resumes scanning while
 local GigaAM processes the clip. The transcript panel shows timestamps,
-frequencies, confidence and points. Logs persist as per-frequency JSONL
-files under `/var/lib/sdr-audio/scan-ai/`.
+frequencies, confidence and points. The journal button beside a channel opens
+its entries. Logs persist as per-frequency JSONL files under
+`/var/lib/sdr-audio/scan-ai/`.

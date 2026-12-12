@@ -94,6 +94,7 @@ flowchart LR
 - [audio-server.mjs](audio-server.mjs) — основной движок. Node.js отвечает за вход, веб-пульт и отправку команд мосту. FFmpeg передаёт приёмный звук в браузер и обрабатывает микрофон при включённой PTT.
 - [dock_bridge.py](dock_bridge.py) — мост Python. Он отправляет команды и читает экран и спектр рации. По умолчанию работает напрямую через USB. При желании можно использовать локальный [QDNH](https://github.com/nicsure/QDNH).
 - [control.html](control.html) — интерфейс браузера с экраном, звуком, списком частот и водопадом.
+- [tx-worklet.js](tx-worklet.js) захватывает звук микрофона для PTT через AudioWorklet браузера.
 
 ## Веб-разработка
 
@@ -101,6 +102,7 @@ flowchart LR
 
 ```sh
 node --check audio-server.mjs
+node --check tx-worklet.js
 python3 -m py_compile dock_bridge.py
 mkdir -p .local-state
 STATE_DIRECTORY="$PWD/.local-state" CONTROL_PASSWORD=operator-demo USER_PASSWORD=user-demo node audio-server.mjs
@@ -118,7 +120,7 @@ sudo useradd --system --home-dir /opt/sdr-audio --shell /usr/sbin/nologin sdr-au
 sudo install -d /opt/sdr-audio
 sudo install -m 0600 sdr-control.env.example /etc/sdr-control.env
 sudoedit /etc/sdr-control.env
-sudo install -m 0644 audio-server.mjs scan-ai.mjs control.html dock_bridge.py frequency-presets.json /opt/sdr-audio/
+sudo install -m 0644 audio-server.mjs scan-ai.mjs control.html tx-worklet.js dock_bridge.py frequency-presets.json /opt/sdr-audio/
 sudo install -m 0644 sdr-audio.service /etc/systemd/system/
 sudo sync -f /opt/sdr-audio
 sudo systemctl daemon-reload
@@ -126,11 +128,18 @@ sudo systemctl enable sdr-audio
 sudo systemctl restart sdr-audio
 ```
 
-Задайте разные пароли `CONTROL_PASSWORD` для оператора и `USER_PASSWORD` для пользователя. С `SERIAL_DEVICE=auto` сервер находит единственный USB-порт и восстанавливает связь после переподключения. Если портов несколько, задайте нужный явно. Устройства звука покажут `arecord -L` и `aplay -L`.
+Задайте разные пароли `CONTROL_PASSWORD` для оператора и `USER_PASSWORD` для пользователя. С `SERIAL_DEVICE=auto` сервер находит единственный USB–UART-адаптер и восстанавливает связь после переподключения. Если адаптеров несколько или рация подключена к встроенному UART, задайте устройство Linux явно, например `SERIAL_DEVICE=/dev/ttyS0`. Перед подключением к встроенному UART проверьте распиновку платы и напряжение сигнала. Устройства записи и воспроизведения покажут `arecord -L` и `aplay -L`.
 
 Возьмите [пример Nginx](nginx.example.conf) для проксирования HTTPS на `127.0.0.1:8090`. Укажите домен и пути к сертификату, затем выполните `sudo nginx -t` и `sudo systemctl reload nginx`. Проверка сервиса доступна через `curl http://127.0.0.1:8090/healthz`. Поле `online` показывает связь с рацией, `audio` — наличие звукового потока.
 
-Откройте главную страницу и введите один из паролей. Оператор управляет рацией и редактирует общий список. Пользователь слушает, переключает и сканирует частоты, хранит избранное в браузере. У пользователя кнопка PTT заблокирована. PTT доступна оператору после подключения передающего аудиотракта, настройки `TX_ALSA_DEVICE`, включения `TX_ENABLED=1` и выдачи браузеру доступа к микрофону. Спектральный проход UV-K5 временно прерывает приём звука.
+Откройте главную страницу и введите один из паролей. Оператор управляет рацией и редактирует общий список. Пользователь слушает, переключает и сканирует частоты, хранит избранное в браузере. У пользователя кнопка PTT заблокирована.
+
+### Приём и передача
+
+- Нажмите **Sound** или выберите канал, чтобы включить звук. Первичная буферизация MP3 занимает несколько секунд. Кнопка **Sound** подсвечивается, когда начинается воспроизведение. Пульт переподключается при зависании потока и возобновляет звук после PTT или окончания спектрального прохода.
+- Для передачи соедините выход звуковой карты ALSA с микрофонным входом рации. Задайте `RADIO_PROTOCOL=dock`, `TX_ENABLED=1` и `TX_ALSA_DEVICE`. Откройте пульт по HTTPS и разрешите доступ к микрофону. Удерживайте **🎙️ PTT** до красной подсветки. Сервер переключит рацию в FM, включит передачу по UART и подаст звук с микрофона браузера на выход ALSA. При отпускании кнопки восстановится прежняя модуляция приёма.
+- Если не удалось подготовить PTT, пульт показывает причину, полученную от сервера, например недоступность аудиовыхода или потерю связи по UART. Для отдельной проверки приёмного звука откройте `/live.mp3` после входа на сайт.
+- Перед запуском анализатора, сканирования каналов или Scan AI пульт сохраняет текущий шумодав и устанавливает SQL 0. После завершения или остановки сканирования прежний уровень восстанавливается. Во время спектрального прохода UV-K5 отключает приёмный звук.
 
 Для подключения через QDNH используйте [qdnh.service](qdnh.service), [start-qdnh.py](start-qdnh.py) и [дополнение systemd](sdr-audio-qdnh.conf). Установите QDNH и .NET в `/opt/qdnh/app/` и `/opt/qdnh/dotnet/`, поместите скрипт запуска в `/opt/qdnh/` и явно задайте порт в `SERIAL_DEVICE`. Установите `qdnh.service` в `/etc/systemd/system/`, а дополнение для веб-пульта — в `/etc/systemd/system/sdr-audio.service.d/`. Затем перечитайте настройки systemd и перезапустите пульт.
 

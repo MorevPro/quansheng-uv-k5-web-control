@@ -43,6 +43,7 @@ export class ScanAI {
     this.status = { active: false };
     this.pending = [];
     this.history = [];
+    this.logFrequencies = new Set();
     this.logRevision = randomUUID();
   }
 
@@ -65,9 +66,26 @@ export class ScanAI {
   }
 
   remember({ timestamp, frequency_mhz, mode, text, confidence, score, accepted, duration_seconds }) {
+    this.logFrequencies.add(frequencyKey(frequency_mhz));
     this.history.push({ timestamp, frequency_mhz, mode, text, confidence, score, accepted, duration_seconds });
     this.history.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
     if (this.history.length > historyLimit) this.history.pop();
+  }
+
+  async logsFor(frequency) {
+    const key = frequencyKey(frequency);
+    if (!this.logFrequencies.has(key)) return [];
+    const recent = [];
+    const lines = createInterface({ input: createReadStream(join(this.directory, key + '.jsonl')), crlfDelay: Infinity });
+    for await (const line of lines) {
+      try {
+        const { timestamp, frequency_mhz, mode, text, confidence, score, accepted } = JSON.parse(line);
+        if (!Number.isFinite(Date.parse(timestamp)) || typeof text !== 'string') continue;
+        recent.push({ timestamp, frequency_mhz, mode, text, confidence, score, accepted });
+        if (recent.length > historyLimit) recent.shift();
+      } catch { /* An interrupted write may leave an incomplete line. */ }
+    }
+    return recent.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   }
 
   enqueue(clip) {
@@ -111,7 +129,8 @@ export class ScanAI {
     this.publish();
     this.run(channels, this.controller.signal).catch(error => {
       if (!this.controller.signal.aborted) console.error('Scan AI:', error.message);
-    }).finally(() => {
+    }).finally(async () => {
+      await this.restoreSquelch();
       this.update({ active: false, phase: 'stopped' });
     });
   }
@@ -120,6 +139,19 @@ export class ScanAI {
     if (!this.status.active) return;
     this.update({ phase: 'stopping' });
     this.controller.abort();
+  }
+
+  async restoreSquelch() {
+    const { bridge } = this.connection();
+    if (!bridge?.stdin.writable) return;
+    bridge.stdin.write(JSON.stringify({ scan_squelch_restore: true }) + '\n');
+    const deadline = Date.now() + 6000;
+    while (Date.now() < deadline) {
+      const current = this.connection();
+      if (current.bridge !== bridge || !current.radio.online
+          || current.radio.scan_sql_previous == null) return;
+      await delay(80);
+    }
   }
 
   async run(channels, signal) {
@@ -164,7 +196,7 @@ export class ScanAI {
     const run = randomUUID();
     const send = command => bridge.stdin.write(JSON.stringify(command) + '\n');
     this.update({ phase: 'signal', current: channels[0][0], error: null });
-    send({ channel_scan: channels, run });
+    send({ channel_scan: channels, run, keep_squelch_open: true });
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(12000 + channels.length * 3500)]);
     try {
       while (true) {
