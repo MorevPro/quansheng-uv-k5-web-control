@@ -193,6 +193,28 @@ def test(legacy, wfm=False, diagnostic=False):
                     until(lambda d: d["hf"]["frequency_khz"] == 98000 and not d["hf_pending"])
                 else:
                     assert '0.32.21x' in page.locator("#preset-status").inner_text()
+                page.wait_for_function("audioBand && !radioSnapshot.hf_pending")
+                if wfm:
+                    page.locator('[data-key="UP"]').click()
+                    until(lambda d: d["hf"]["frequency_khz"] == 98010)
+                    for key in ["7", "1", "0", "0", "MENU"]:
+                        page.locator(f'[data-key="{key}"]').click()
+                    until(lambda d: d["hf"] == {"frequency_khz":7100, "mode":"AM"})
+                    page.locator('[data-mode="LSB"]').click()
+                    until(lambda d: d["hf"]["mode"] == "LSB")
+                    assert page.locator("#ptt").is_disabled()
+                    page.wait_for_function("audioBand === '7100 LSB'")
+                    # Inject a tone into the analyser only, never into the sound output.
+                    page.evaluate("""() => {
+                      window.tone = audioContext.createOscillator();
+                      tone.frequency.value = 1000;
+                      tone.connect(analyser);
+                      tone.start();
+                      receivePlaying = true;
+                    }""")
+                    page.wait_for_function("""() => wfCtx.getImageData(194, 0, 12, 1).data
+                        .some((v,i) => i % 4 === 0 && v > 150)""", timeout=3500)
+                    page.evaluate("tone.stop()")
                 for width in (1440, 768, 390):
                     page.set_viewport_size({"width": width, "height": 1000})
                     size = page.locator("#lcd canvas").bounding_box()

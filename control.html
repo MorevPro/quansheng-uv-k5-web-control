@@ -165,7 +165,7 @@
         <div id="scan-ai-log-status" role="status"></div>
         <ul id="scan-ai-log-list"></ul>
       </section>
-      <section class="receiver-card"><h2 data-i18n="modulation">Модуляция</h2><div class="row"><button type="button" data-mode="FM">FM</button><button type="button" data-mode="AM">AM</button><button type="button" data-mode="USB">USB</button></div><div class="row"><label for="volume" data-i18n="volume">Громкость</label><input id="volume" type="range" min="0" max="100" value="80"><label><input id="mute" type="checkbox"> <span data-i18n="mute">Без звука</span></label></div>
+      <section class="receiver-card"><h2 data-i18n="modulation">Модуляция</h2><div class="row"><button type="button" data-mode="LSB" hidden>LSB</button><button type="button" data-mode="FM">FM</button><button type="button" data-mode="AM">AM</button><button type="button" data-mode="USB">USB</button></div><div class="row"><label for="volume" data-i18n="volume">Громкость</label><input id="volume" type="range" min="0" max="100" value="80"><label><input id="mute" type="checkbox"> <span data-i18n="mute">Без звука</span></label></div>
       <h2 class="signal-heading" data-i18n="signal">Уровень сигнала</h2><div class="meter"><div id="meter-fill" class="meter-fill"></div></div><div class="meter-scale"><span>S1</span><span>S3</span><span>S5</span><span>S7</span><span>S9</span><span>+</span></div><div id="meter-value" class="small">RSSI —</div><div class="row"><button id="record" type="button" data-i18n="recordStart">● Запись</button><span class="small" data-i18n="recordNote">Запись принимаемого звука в браузере</span></div></section>
     </div>
     </div>
@@ -255,6 +255,7 @@ async function startReceiveAudio() {
 }
 
 function requestReceiveAudio() {
+  enableAudioPlot();
   receiveRequested = true;
   mute.checked = false;
   rxAudio.muted = false;
@@ -629,11 +630,111 @@ document.getElementById('language').addEventListener('change', event => {
 });
 applyLanguage();
 function colorFor(value){const stops=[[2,4,28],[38,0,95],[170,0,220],[255,40,190],[255,220,50],[255,255,220]];const p=Math.max(0,Math.min(1,value))*5,i=Math.min(4,Math.floor(p)),f=p-i;return 'rgb('+stops[i].map((v,k)=>Math.round(v+(stops[i+1][k]-v)*f)).join(',')+')'}
+let audioContext, analyser, fft, audioBand = '', digits = '', hfSending = false;
+function enableAudioPlot() {
+  try {
+    audioContext ??= new AudioContext();
+    if (audioContext.state !== 'running') void audioContext.resume();
+    if (analyser) return;
+    analyser = audioContext.createAnalyser();
+    analyser.fftSize = 4096;
+    analyser.smoothingTimeConstant = 0.55;
+    fft = new Float32Array(analyser.frequencyBinCount);
+    const source = audioContext.createMediaElementSource(rxAudio);
+    source.connect(audioContext.destination);
+    source.connect(analyser);
+  } catch (error) { console.warn(error); }
+}
+
+let audioHz = 4000;
+function updateAudioPlot(hf) {
+  const band = hf ? hf.frequency_khz + ' ' + hf.mode : '';
+  if (band !== audioBand) {
+    audioBand = band;
+    digits = '';
+    lastRange = '';
+    lastSeq = -1;
+    document.getElementById('cursor-tip').textContent = '';
+    document.getElementById('selected-frequency').textContent = '—';
+    document.getElementById('sweep-time').textContent = '—';
+    document.getElementById('plot-title').textContent = t('lastSweep');
+    for (const ctx of [wfCtx, specCtx]) ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    if (hf) {
+      audioHz = hf.mode === 'WFM' ? 8000 : 4000;
+      const axis = document.getElementById('frequency-axis');
+      axis.replaceChildren();
+      for (let i = 0; i <= 4; i++) {
+        const label = document.createElement('span');
+        label.style.left = (i * 25) + '%';
+        label.textContent = i * audioHz / 4;
+        axis.append(label);
+      }
+    }
+  }
+  if (!hf) return;
+  document.getElementById('selected-frequency').textContent = digits ? digits + ' kHz → M'
+    : (hf.frequency_khz / 1000).toFixed(3) + ' MHz · ' + hf.mode;
+  document.getElementById('plot-title').textContent = (language === 'ru' ? 'Звук · Гц' : 'Audio · Hz');
+  document.getElementById('sweep-time').textContent = receivePlaying ? 'FFT' : '▶ Sound';
+}
+
+setInterval(() => {
+  if (!audioBand || !online || !receivePlaying || !analyser || document.hidden) return;
+  analyser.getFloatFrequencyData(fft);
+  const bins = Math.floor(audioHz * analyser.fftSize / audioContext.sampleRate);
+  const levels = Array.from(fft.subarray(0, bins), db => Math.max(0, (db + 100) * 0.6));
+  const floor = normalize ? Math.max(0, Math.max(...levels) - 42) : 0;
+  paintLevels(levels, floor);
+}, 80);
+
+function hfCommand(key, hf) {
+  const fm = hf.mode === 'WFM';
+  const step = fm ? 10 : 1;
+  let mode = hf.mode, frequency_khz = hf.frequency_khz;
+  if (/^\d$/.test(key)) {
+    digits = (digits + key).slice(0, 6);
+    updateAudioPlot(hf);
+    return;
+  }
+  if (key === 'EXIT') {
+    if (digits) { digits = ''; updateAudioPlot(hf); return; }
+    return {mode:'off', frequency_khz:0};
+  }
+  if (key === 'MENU') {
+    if (!digits) return;
+    frequency_khz = Number(digits);
+    if (frequency_khz >= 64000 && radioSnapshot.wfm_supported) mode = 'WFM';
+    else if (fm && frequency_khz <= 30000) mode = 'AM';
+  } else if (key === 'UP' || key === 'DOWN') {
+    frequency_khz += key === 'UP' ? step : -step;
+  } else if (!fm && ['AM','USB','LSB'].includes(key)) mode = key;
+  else return;
+  if (mode === 'WFM' ? frequency_khz < 64000 || frequency_khz > 108000 || frequency_khz % 10
+      : frequency_khz < 150 || frequency_khz > 30000) throw Error('150–30000 kHz · WFM 64000–108000 kHz / 10');
+  digits = '';
+  return {mode, frequency_khz};
+}
+
+async function pressHf(key) {
+  if (hfSending || radioSnapshot.hf_pending || radioSnapshot.preset_busy || !isOperator) return;
+  message.textContent = '';
+  try {
+    const command = hfCommand(key, radioSnapshot.hf);
+    if (!command) return;
+    hfSending = true;
+    await postCommand('hf', command);
+  } catch (error) { message.textContent = error.message; }
+  finally { hfSending = false; }
+}
+
+function paintLevels(levels, floor) {
+specCtx.fillStyle='#000';specCtx.fillRect(0,0,800,130);const height=v=>Math.max(2,Math.min(120,(v-floor)/45*120));if(plotMode==='bars'){levels.forEach((v,i)=>{const x0=Math.floor(i*800/levels.length),x1=Math.ceil((i+1)*800/levels.length);specCtx.fillStyle=colorFor((v-floor)/45);specCtx.fillRect(x0,130-height(v),Math.max(1,x1-x0-1),height(v))})}else{specCtx.beginPath();levels.forEach((v,i)=>{const x=i*800/(levels.length-1),y=130-height(v);i?specCtx.lineTo(x,y):specCtx.moveTo(x,y)});specCtx.strokeStyle='#00ed38';specCtx.lineWidth=2;specCtx.stroke()}
+wfCtx.drawImage(waterfall,0,1);levels.forEach((v,i)=>{const x0=Math.floor(i*800/levels.length),x1=Math.ceil((i+1)*800/levels.length);wfCtx.fillStyle=colorFor((v-floor)/45);wfCtx.fillRect(x0,0,x1-x0,1)});
+}
 function drawSpectrum(s){if(!s)return;lastSpectrum=s;if(!inputsInitialized){centerInput.value=s.center_mhz;spanInput.value=s.requested_span_mhz??s.span_mhz;binsInput.value=s.bins;binsInput.dispatchEvent(new Event('input'));inputsInitialized=true}scanning=!!s.active;scanStart.disabled=!isOperator||!online||!!txId||presetRadioBusy;scanStop.disabled=!isOperator||!online||(!s.preparing&&(!scanning||presetRadioBusy));
 const range=[s.center_mhz,s.span_mhz,s.bins,s.run_id].join(':');if(range!==lastRange){lastRange=range;lastSeq=-1;specCtx.fillStyle='#000';specCtx.fillRect(0,0,800,130);wfCtx.fillStyle='#000';wfCtx.fillRect(0,0,800,184)}
 const low=s.center_mhz-s.span_mhz/2,high=s.center_mhz+s.span_mhz/2;sweepCenter=s.center_mhz;sweepSpan=s.span_mhz;sweepBins=s.bins;const axis=document.getElementById('frequency-axis');axis.replaceChildren();for(let i=0;i<=4;i++){const x=low+(high-low)*i/4,el=document.createElement('span');el.style.left=(i*25)+'%';el.textContent=x.toFixed(3);axis.append(el)}if(!Array.isArray(s.levels)||s.levels.length!==s.bins||s.seq===lastSeq)return;lastSeq=s.seq;const levels=s.levels,sorted=[...levels].sort((a,b)=>a-b),floor=normalize?sorted[Math.floor(sorted.length*.35)]-2:0;
-specCtx.fillStyle='#000';specCtx.fillRect(0,0,800,130);const height=v=>Math.max(2,Math.min(120,(v-floor)/45*120));if(plotMode==='bars'){levels.forEach((v,i)=>{const x0=Math.floor(i*800/levels.length),x1=Math.ceil((i+1)*800/levels.length);specCtx.fillStyle=colorFor((v-floor)/45);specCtx.fillRect(x0,130-height(v),Math.max(1,x1-x0-1),height(v))})}else{specCtx.beginPath();levels.forEach((v,i)=>{const x=i*800/(levels.length-1),y=130-height(v);i?specCtx.lineTo(x,y):specCtx.moveTo(x,y)});specCtx.strokeStyle='#00ed38';specCtx.lineWidth=2;specCtx.stroke()}
-wfCtx.drawImage(waterfall,0,1);levels.forEach((v,i)=>{const x0=Math.floor(i*800/levels.length),x1=Math.ceil((i+1)*800/levels.length);wfCtx.fillStyle=colorFor((v-floor)/45);wfCtx.fillRect(x0,0,x1-x0,1)});document.getElementById('meter-fill').style.width=Math.min(100,Math.max(2,Math.max(...levels)/255*100))+'%';document.getElementById('meter-value').textContent='RSSI '+Math.max(...levels)+' / 255';document.getElementById('sweep-time').textContent=new Date(s.updated_at*1000).toLocaleTimeString();document.getElementById('plot-title').textContent=scanning?t('scan'):t('lastSweep')}
+paintLevels(levels, floor);document.getElementById('meter-fill').style.width=Math.min(100,Math.max(2,Math.max(...levels)/255*100))+'%';document.getElementById('meter-value').textContent='RSSI '+Math.max(...levels)+' / 255';document.getElementById('sweep-time').textContent=new Date(s.updated_at*1000).toLocaleTimeString();document.getElementById('plot-title').textContent=scanning?t('scan'):t('lastSweep')}
 function drawLcd(data){lcd.replaceChildren();if(!data){lcd.classList.add('empty');lcd.textContent=t(online ? 'screenRefresh' : 'noRadio');return}const raw=atob(data),canvas=document.createElement('canvas');canvas.width=128;canvas.height=64;const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(128,64);for(let page=0;page<8;page++)for(let x=0;x<128;x++){const bits=raw.charCodeAt(page*128+x);for(let bit=0;bit<8;bit++){const p=((page*8+bit)*128+x)*4,on=bits&(1<<bit);pixels.data[p]=on?0:0;pixels.data[p+1]=on?235:0;pixels.data[p+2]=on?48:0;pixels.data[p+3]=255}}ctx.putImageData(pixels,0,0);lcd.classList.remove('empty');lcd.append(canvas)}
 let radioSnapshot = null;
 let lastLcdFrame = null;
@@ -656,8 +757,22 @@ function refresh() {
   const hfActive = Boolean(data.hf && data.hf.mode !== 'off');
   const hfLocked = hfActive || Boolean(data.hf_pending);
   editable.forEach(control => control.disabled = hfLocked || screenOnly || !isOperator || !online || radioTransmitting() || Boolean(data.preset_busy));
-  buttons.forEach(button => button.disabled ||= scanning);
+  updateAudioPlot(hfActive ? data.hf : null);
+  const canAdjust = hfActive && !hfSending && !data.hf_pending && !data.preset_busy && !screenOnly
+    && online && isOperator && !radioTransmitting() && !scanning;
+  buttons.forEach(button => {
+    if (hfActive) button.disabled = !canAdjust || !/^(UP|DOWN|EXIT|MENU|[0-9])$/.test(button.dataset.key);
+    else button.disabled ||= scanning;
+    const hint = button.querySelector('small');
+    if (hint && /^\d$/.test(button.dataset.key)) hint.hidden = hfActive;
+  });
   document.querySelectorAll('[data-mode]').forEach(button => {
+    button.hidden = button.dataset.mode === 'LSB' ? !hfActive : hfActive && button.dataset.mode === 'FM';
+    if (hfActive) {
+      button.disabled = !canAdjust || data.hf.mode === 'WFM';
+      button.classList.toggle('selected', button.dataset.mode === data.hf.mode);
+      return;
+    }
     button.disabled ||= scanning || Boolean(data.preset_busy);
     button.classList.toggle('selected', button.dataset.mode === data.modulation_applied);
   });
@@ -671,7 +786,7 @@ function refresh() {
     drawLcd(data.screen_b64);
     lastLcdFrame = data.screen_b64;
   }
-  if (!data.channel_scan?.active && !data.scan_ai?.active) drawSpectrum(data.spectrum);
+  if (!hfLocked && !data.channel_scan?.active && !data.scan_ai?.active) drawSpectrum(data.spectrum);
   if (hfActive) {
     document.getElementById('meter-fill').style.width = '0%';
     document.getElementById('meter-value').textContent = 'RSSI —';
@@ -1202,6 +1317,7 @@ bandKey.addEventListener('pointercancel', () => { bandPressStart = null; });
 bandKey.addEventListener('contextmenu', event => event.preventDefault());
 keypad.addEventListener('click', async event => {
   let key = event.target.closest('button[data-key]')?.dataset.key;
+  if (key && audioBand) { bandPressStart = null; return pressHf(key); }
   if (key === '1' && event.detail && bandPressStart !== null && performance.now() - bandPressStart >= 400) {
     key = 'BAND';
   }
@@ -1218,8 +1334,8 @@ function setFrequency(frequency) {
   if (frequency >= 50) centerInput.value = display;
   document.getElementById('selected-frequency').textContent = display + ' MHz';
 }
-waterfall.addEventListener('pointermove',e=>{const r=waterfall.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),i=Math.min(sweepBins-1,Math.round(x*(sweepBins-1))),f=sweepCenter-sweepSpan/2+i*sweepSpan/(sweepBins-1);document.getElementById('crosshair').style.left=(x*100)+'%';document.getElementById('cursor-tip').textContent=f.toFixed(5)+' MHz · RSSI '+(lastSpectrum?.levels?.[i]??'—');waterfall.dataset.hoverFrequency=f});waterfall.addEventListener('click',async()=>{if(!isOperator)return;const f=Number(waterfall.dataset.hoverFrequency);setFrequency(f);if(!online){message.textContent=t('noRadio');return}if(!scanning){message.textContent=t('clickStart');return}try{await postCommand('tune',{frequency_mhz:f});message.textContent='';refresh()}catch(e){message.textContent=e.message}});
-for(const b of document.querySelectorAll('[data-mode]'))b.onclick=async()=>{try{await postCommand('modulation',{mode:b.dataset.mode});message.textContent=''}catch(e){message.textContent=e.message}};
+waterfall.addEventListener('pointermove',e=>{const r=waterfall.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),i=Math.min(sweepBins-1,Math.round(x*(sweepBins-1))),f=sweepCenter-sweepSpan/2+i*sweepSpan/(sweepBins-1);document.getElementById('crosshair').style.left=(x*100)+'%';document.getElementById('cursor-tip').textContent=audioBand?Math.round(x*audioHz)+' Hz':f.toFixed(5)+' MHz · RSSI '+(lastSpectrum?.levels?.[i]??'—');waterfall.dataset.hoverFrequency=f});waterfall.addEventListener('click',async()=>{if(audioBand||!isOperator)return;const f=Number(waterfall.dataset.hoverFrequency);setFrequency(f);if(!online){message.textContent=t('noRadio');return}if(!scanning){message.textContent=t('clickStart');return}try{await postCommand('tune',{frequency_mhz:f});message.textContent='';refresh()}catch(e){message.textContent=e.message}});
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=async()=>{if(audioBand)return pressHf(b.dataset.mode);try{await postCommand('modulation',{mode:b.dataset.mode});message.textContent=''}catch(e){message.textContent=e.message}};
 document.querySelector('#volume').oninput=e=>rxAudio.volume=Number(e.target.value)/100;mute.onchange=e=>rxAudio.muted=e.target.checked;
 let recorder,recordChunks=[];document.querySelector('#record').onclick=()=>{const b=document.querySelector('#record');if(recorder?.state==='recording'){recorder.stop();b.textContent=t('recordStart');return}const stream=rxAudio.captureStream?.();if(!stream||!window.MediaRecorder){message.textContent=t('recordingUnsupported');return}recordChunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)recordChunks.push(e.data)};recorder.onstop=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob(recordChunks,{type:recorder.mimeType}));a.href=url;a.download='sdr-recording.webm';a.click();URL.revokeObjectURL(url)};recorder.start();b.textContent=t('recordStop')};
 soundButton.onclick = async () => {
