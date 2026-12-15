@@ -130,7 +130,7 @@ def test(legacy, wfm=False, diagnostic=False):
             assert len([p for p in catalog if p.get("region") == "cn"]) == 40
             for mhz, mode, expected in [(0.149, "AM", 400), (0.150, "AM", 200), (0.1525, "AM", 400),
                                         (1.600, "FM", 400), (1.600, "AM", 200), (7.111, "LSB", 200),
-                                        (64.01, "WFM", 200), (107.895, "WFM", 400)]:
+                                        (28.123, "USB", 200), (64.01, "WFM", 200), (107.895, "WFM", 400)]:
                 status, raw = request("POST", "/presets", {"action":"add", "name":"demo", "mode":mode, "frequency_mhz":mhz})
                 assert status == expected, (mhz, status, raw[:90])
                 if status == 200:
@@ -165,15 +165,14 @@ def test(legacy, wfm=False, diagnostic=False):
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.goto(f"http://127.0.0.1:{port}/operator")
-                page.wait_for_selector("#hf-panel")
-                page.wait_for_function("document.querySelector('#hf-mode').value === 'LSB'")
+                page.wait_for_function("radioSnapshot?.hf?.mode === 'LSB'")
                 page.wait_for_function("document.querySelector('#lcd canvas') !== null")
                 assert page.locator("#ptt").is_disabled()
                 page.wait_for_selector("button[data-preset]")
                 for lang in ("en", "de", "fr", "es", "zh", "ru"):
                     page.locator("#language").select_option(lang)
                     assert page.locator("#station-search").get_attribute("placeholder")
-                    assert "SI4732" in page.locator("#hf-form button[type=submit]").inner_text()
+                    assert not page.locator("#hf-form, .preset-description").count()
                 page.locator("#station-region").select_option("cn")
                 assert page.locator("button[data-preset]").count() == 40
                 page.locator("#station-search").fill("5990")
@@ -182,24 +181,17 @@ def test(legacy, wfm=False, diagnostic=False):
                 assert not page.evaluate("slotActive(['23:00','24:00','ежедн.'], new Date('2027-03-28T23:59:00Z'))")
                 page.locator("#station-search").fill("")
                 page.locator("#station-now").check()
-                assert page.locator("button[data-preset]").count() == page.locator(".in-slot").count()
+                assert page.evaluate("visiblePresets.every(p => p.slots?.some(slot => slotActive(slot, new Date())))")
                 page.locator("#station-now").uncheck()
                 page.locator("#station-region").select_option("")
                 page.locator("#preset-section").select_option("lw")
                 page.locator("#preset-row-catalog-lw-153").click()
                 until(lambda d: d["hf"]["frequency_khz"] == 153 and not d["hf_pending"])
-                page.wait_for_function("document.querySelector('#hf-frequency').value === '153'")
+                page.locator("#preset-section").select_option("broadcast-fm")
+                page.locator("#preset-row-catalog-fm-98").click()
                 if wfm:
-                    page.locator("#hf-mode").select_option("WFM")
-                    page.locator("#hf-frequency").fill("72920")
-                    page.locator("#hf-form button[type=submit]").click()
-                    until(lambda d: d["hf"]["frequency_khz"] == 72920 and not d["hf_pending"])
-                    page.wait_for_function("document.querySelector('#hf-frequency').value === '72920' && !document.querySelector('#hf-mode').disabled")
-                    page.locator("#hf-mode").select_option("USB")
+                    until(lambda d: d["hf"]["frequency_khz"] == 98000 and not d["hf_pending"])
                 else:
-                    assert page.locator("#hf-mode option[value=WFM]").evaluate("option => option.disabled"), page.locator("#hf-range").inner_text()
-                    page.locator("#preset-section").select_option("broadcast-fm")
-                    page.locator("#preset-row-catalog-fm-98").click()
                     assert '0.32.21x' in page.locator("#preset-status").inner_text()
                 for width in (1440, 768, 390):
                     page.set_viewport_size({"width": width, "height": 1000})
@@ -219,12 +211,11 @@ def test(legacy, wfm=False, diagnostic=False):
                 page.locator("#preset-form button[type=submit]").click()
                 page.wait_for_selector("#preset-dialog", state="hidden")
                 assert json.loads(request("GET", "/presets")[1])[-1]["section"] == "lw"
-                page.locator("#hf-frequency").fill("10100")
-                page.locator("#hf-mode").select_option("USB")
-                page.locator("#hf-form button[type=submit]").click()
-                until(lambda data: data["hf"]["frequency_khz"] == 10100 and not data["hf_pending"])
-                page.locator("#hf-exit").click()
-                until(lambda data: data["hf"]["mode"] == "off" and not data["hf_pending"] and data["tx_enabled"])
+                page.locator("#preset-section").select_option("")
+                page.locator("#preset-row-ham-qrs-28055").click()
+                until(lambda data: data["hf"]["frequency_khz"] == 28055 and not data["hf_pending"])
+                page.locator("#preset-row-midland-14410000" if wfm else "#preset-row-local").click()
+                until(lambda data: data["hf"]["mode"] == "off" and not data["hf_pending"] and data["tx_enabled"] and not data["preset_busy"] and data["current_preset_id"])
                 band = page.locator('button[data-key="1"]')
                 band.wait_for()
                 received.clear()

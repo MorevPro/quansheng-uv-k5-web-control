@@ -15,17 +15,17 @@ Commandez le Quansheng UV-K5 depuis un navigateur. Le panneau affiche l’écran
 
 ## Réception sur UV-K5 V1 avec le SI4732
 
-Sur un UV-K5 V1 équipé du module SI4732, utilisez [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw). L’opérateur peut saisir une fréquence dans le panneau **SI4732** ou choisir une station dans le répertoire. L’écran LCD de 128 × 64 pixels reste entièrement visible pendant le changement de récepteur.
+Sur un UV-K5 V1 équipé du module SI4732, utilisez [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw). L’écran LCD de 128 × 64 pixels reste entièrement visible pendant le changement de récepteur.
 
-| Bande | Mode | Pas | Saisie dans le panneau (kHz) |
+| Bande | Mode | Pas | kHz |
 |---|---|---|---|
 | Grandes, moyennes et courtes ondes · 150–30 000 kHz | AM | 1 kHz | `153`, `1413`, `5990` |
 | Bande latérale unique · 150–30 000 kHz | USB, LSB | 1 kHz | USB `14250`, LSB `7100` |
 | Radiodiffusion FM · 64–108 MHz | WFM | 10 kHz | `90300`, `101500` |
 
-Le panneau utilise les **kHz**. La fenêtre **+** du répertoire utilise les **MHz**. Pour 90,3 MHz, choisissez WFM et saisissez `90300` dans le panneau ou `90,3` dans le répertoire. En dessous de 18 MHz et pour les modes LSB et WFM, le répertoire sélectionne automatiquement le SI4732. Entre 18 et 30 MHz, cochez **SI4732** pour les modes AM et USB. En WFM, l’entrée d’antenne FM du module doit être raccordée.
+Le choix du canal commute automatiquement le récepteur. Avec **+**, saisissez les MHz, par exemple `0.153` AM ou `90.3` WFM. Pour la WFM, branchez l’entrée FM.
 
-Le PTT est bloqué pendant le réglage et la réception sur le SI4732. Appuyez sur **VHF/UHF** pour revenir au BK4819 et retrouver la FM à bande étroite, l’analyseur de spectre, le balayage de la liste et Scan AI. En mode VFO, un appui bref sur **1** saisit le chiffre. Maintenez **1 BAND** au moins 0,4 seconde puis relâchez pour changer de bande sur le récepteur principal.
+Le PTT est bloqué pendant le réglage et la réception sur le SI4732. Scan AI accepte les listes mixtes et utilise le niveau audio du SI4732 pour ignorer les silences. Pour revenir, choisissez un canal du récepteur principal. En mode VFO, un appui bref sur **1** saisit le chiffre. Maintenez **1 BAND** au moins 0,4 seconde puis relâchez pour changer de bande sur le récepteur principal.
 
 Recherchez une station par nom ou par fréquence en MHz ou kHz et combinez les filtres de bande et de région. **Au programme maintenant · russe** utilise les horaires [B26](https://muromdx.com/resources/radioveshchanie-na-russkom-yazyke) en UTC du 25 octobre 2026 au 27 mars 2027. Le répertoire couvre la FM à Moscou, des stations européennes et 40 fréquences de CRI. Désactivez le filtre horaire pour voir la FM locale et les entrées sans horaires.
 

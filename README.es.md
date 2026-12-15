@@ -15,17 +15,17 @@ Controla el Quansheng UV-K5 desde el navegador. El panel muestra la pantalla de 
 
 ## Recepción con SI4732 en el UV-K5 V1
 
-Para un UV-K5 V1 con el módulo SI4732 instalado, usa [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw). El operador puede introducir una frecuencia en el panel **SI4732** o seleccionar una emisora de la lista. Al cambiar de receptor se sigue viendo la pantalla LCD completa de 128 × 64 píxeles.
+Para un UV-K5 V1 con el módulo SI4732 instalado, usa [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw). Al cambiar de receptor se sigue viendo la pantalla LCD completa de 128 × 64 píxeles.
 
-| Banda | Modo | Paso | Ejemplos en el panel (kHz) |
+| Banda | Modo | Paso | kHz |
 |---|---|---|---|
 | Onda larga, media y corta · 150–30 000 kHz | AM | 1 kHz | `153`, `1413`, `5990` |
 | Banda lateral única · 150–30 000 kHz | USB, LSB | 1 kHz | USB `14250`, LSB `7100` |
 | Radiodifusión FM · 64–108 MHz | WFM | 10 kHz | `90300`, `101500` |
 
-El panel usa **kHz** y el formulario **+** de la lista usa **MHz**. Para 90,3 MHz, selecciona WFM e introduce `90300` en el panel o `90,3` en la lista. Por debajo de 18 MHz y en los modos LSB y WFM, la lista selecciona el SI4732 automáticamente. Para AM o USB entre 18 y 30 MHz, marca **SI4732**. WFM requiere que la entrada de antena FM del módulo esté conectada.
+El receptor cambia al elegir un canal. Usa **+** para introducir MHz, por ejemplo `0.153` AM o `90.3` WFM. Para WFM conecta la entrada FM.
 
-El PTT queda bloqueado durante la sintonización y la recepción con el SI4732. Pulsa **VHF/UHF** para volver al BK4819 y usar la FM de banda estrecha, el analizador de espectro, el barrido de la lista y Scan AI. En modo VFO, un toque en **1** introduce el dígito. Mantén pulsado **1 BAND** al menos 0,4 segundos y suéltalo para cambiar la banda del receptor principal.
+El PTT queda bloqueado durante la sintonización y la recepción con el SI4732. Scan AI admite listas mixtas y usa el nivel de audio del SI4732 para saltar el silencio. Para volver, elige un canal del receptor principal. En modo VFO, un toque en **1** introduce el dígito. Mantén pulsado **1 BAND** al menos 0,4 segundos y suéltalo para cambiar la banda del receptor principal.
 
 Busca por nombre, MHz o kHz y combina los filtros de banda y región. **Ahora según la programación · ruso** aplica los horarios [B26](https://muromdx.com/resources/radioveshchanie-na-russkom-yazyke) en UTC del 25 de octubre de 2026 al 27 de marzo de 2027. La lista incluye emisoras FM de Moscú, estaciones europeas y 40 frecuencias de CRI. Desactiva el filtro horario para ver la FM local y las entradas sin horario.
 

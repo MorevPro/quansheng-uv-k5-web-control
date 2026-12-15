@@ -15,17 +15,17 @@ Steuere das Quansheng UV-K5 im Browser. Die Oberfläche zeigt das Funkgerätedis
 
 ## Empfang mit SI4732 am UV-K5 V1
 
-Für ein UV-K5 V1 mit eingebautem SI4732 verwende [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw). Als Betreiber kannst du im Bereich **SI4732** eine Frequenz eingeben oder einen Sender aus der Liste auswählen. Beim Umschalten zwischen den Empfängern bleibt das vollständige LCD mit 128 × 64 Pixeln sichtbar.
+Für ein UV-K5 V1 mit eingebautem SI4732 verwende [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw). Beim Umschalten zwischen den Empfängern bleibt das vollständige LCD mit 128 × 64 Pixeln sichtbar.
 
-| Bereich | Betriebsart | Schrittweite | Eingabe im Bedienfeld (kHz) |
+| Bereich | Betriebsart | Schrittweite | kHz |
 |---|---|---|---|
 | Lang-, Mittel- und Kurzwelle · 150–30 000 kHz | AM | 1 kHz | `153`, `1413`, `5990` |
 | Einseitenband · 150–30 000 kHz | USB, LSB | 1 kHz | USB `14250`, LSB `7100` |
 | UKW-Rundfunk · 64–108 MHz | WFM | 10 kHz | `90300`, `101500` |
 
-Im Bedienfeld gilt **kHz**, beim Speichern über **+** gilt **MHz**. Für 90,3 MHz wähle WFM und gib im Bedienfeld `90300` oder in der Liste `90,3` ein. Unter 18 MHz sowie bei LSB und WFM wählt die Liste automatisch den SI4732. Für AM und USB zwischen 18 und 30 MHz aktiviere das Kästchen **SI4732**. WFM benötigt einen angeschlossenen FM-Antenneneingang am Modul.
+Die Kanalwahl schaltet den Empfänger automatisch um. Über **+** Frequenzen in MHz eingeben, etwa `0.153` AM oder `90.3` WFM. Für WFM muss der FM-Eingang angeschlossen sein.
 
-Während der Abstimmung und des Empfangs mit dem SI4732 ist PTT gesperrt. Mit **VHF/UHF** wechselst du zurück zum BK4819 für Schmalband-FM, Spektrumanalyse, Listensuchlauf und Scan AI. Im VFO-Modus gibt ein kurzer Druck auf **1** die Ziffer ein. Halte **1 BAND** mindestens 0,4 Sekunden lang gedrückt und lasse die Taste los, um das Band des Hauptempfängers zu wechseln.
+Während der Abstimmung und des Empfangs mit dem SI4732 ist PTT gesperrt. Scan AI unterstützt gemischte Listen und überspringt nahezu stumme SI4732-Kanäle anhand des Audiopegels. Zur Rückkehr einen Kanal des Hauptempfängers wählen. Im VFO-Modus gibt ein kurzer Druck auf **1** die Ziffer ein. Halte **1 BAND** mindestens 0,4 Sekunden lang gedrückt und lasse die Taste los, um das Band des Hauptempfängers zu wechseln.
 
 Suche nach Sendername, MHz oder kHz und kombiniere die Filter für Band und Region. **Jetzt laut Sendeplan · Russisch** nutzt den russischsprachigen Sendeplan [B26](https://muromdx.com/resources/radioveshchanie-na-russkom-yazyke) in UTC vom 25. Oktober 2026 bis 27. März 2027. Die Liste enthält Moskauer UKW-Sender, europäische Programme und 40 CRI-Frequenzen. Deaktiviere den Zeitfilter für lokale Sender und Einträge ohne Sendeplan.
 

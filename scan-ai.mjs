@@ -51,7 +51,7 @@ export class ScanAI {
     if (this.enabled) await mkdir(this.directory, { recursive: true, mode: 0o700 });
     if (!existsSync(this.directory)) return;
     for (const name of await readdir(this.directory)) {
-      if (!/^\d{2,3}\.\d{5}\.jsonl$/.test(name)) continue;
+      if (!/^\d{1,3}\.\d{5}\.jsonl$/.test(name)) continue;
       const lines = createInterface({ input: createReadStream(join(this.directory, name)), crlfDelay: Infinity });
       let count = 0;
       for await (const line of lines) {
@@ -142,6 +142,7 @@ export class ScanAI {
   }
 
   async restoreSquelch() {
+    if (this.connection().radio.scan_sql_previous == null) return;
     const { bridge } = this.connection();
     if (!bridge?.stdin.writable) return;
     bridge.stdin.write(JSON.stringify({ scan_squelch_restore: true }) + '\n');
@@ -164,11 +165,24 @@ export class ScanAI {
 
         this.update({ cycle: this.status.cycle + 1, error: null });
         for (let offset = 0; offset < channels.length;) {
-          const result = await this.probe(channels.slice(offset), offset, signal);
-          offset += result.checked;
-          if (result.result !== 'found') break;
-          const channel = channels[offset - 1];
-          if (!channel || result.found !== channel[0]) throw Error('Рация вернула другую частоту');
+          const { radio, switchReceiver } = this.connection();
+          let channel = channels[offset];
+          if (channel[3]) {
+            this.update({ phase: 'signal', current: channel[0], checked: offset + 1 });
+            await this.restoreSquelch();
+            await switchReceiver(channel[2], Math.round(channel[1] * 1000), channel[0], signal);
+            offset++;
+          } else {
+            if (radio.hf && radio.hf.mode !== 'off') await switchReceiver('off', 0, null, signal);
+            let end = offset + 1;
+            while (end < channels.length && !channels[end][3]) end++;
+            const result = await this.probe(channels.slice(offset, end), offset, signal);
+            if (!result.checked) break;
+            offset += result.checked;
+            if (result.result !== 'found') continue;
+            channel = channels[offset - 1];
+            if (!channel || result.found !== channel[0]) throw Error('Рация вернула другую частоту');
+          }
           if (this.pending.length >= maxPending) {
             this.update({ skipped: (this.status.skipped ?? 0) + 1 });
             continue;
@@ -177,7 +191,7 @@ export class ScanAI {
           await delay(350, undefined, { signal });
           const timestamp = new Date().toISOString();
           const pcm = await this.capture(channel, signal);
-          this.enqueue({ channel, pcm, timestamp });
+          if (pcm) this.enqueue({ channel, pcm, timestamp });
         }
         await delay(300, undefined, { signal });
       } catch (error) {
@@ -230,10 +244,11 @@ export class ScanAI {
     }
   }
 
-  async capture([id, , mode], signal) {
+  async capture([id, , mode, si], signal) {
+    const tuned = r => r.current_preset_id === id && (si ? r.hf?.mode : r.modulation_applied) === mode;
     const captureSignal = AbortSignal.any([signal, AbortSignal.timeout((clipSeconds + 15) * 1000)]);
     const { radio, bridge, pcmStream } = this.connection();
-    if (!pcmStream || !radio.online || radio.current_preset_id !== id || radio.modulation_applied !== mode) {
+    if (!pcmStream || !radio.online || !tuned(radio)) {
       throw Error('Аудиовход недоступен или рация не завершила настройку');
     }
     const buffer = Buffer.alloc(clipBytes);
@@ -243,11 +258,22 @@ export class ScanAI {
         this.writePCM = chunk => {
           const current = this.connection();
           if (!current.audioReady || current.pcmStream !== pcmStream || current.bridge !== bridge
-              || !current.radio.online || current.radio.current_preset_id !== id || current.radio.modulation_applied !== mode) {
+              || !current.radio.online || !tuned(current.radio)) {
             reject(Error('Приём на выбранной частоте прерван'));
             return;
           }
+          const before = offset;
           offset += chunk.copy(buffer, offset);
+          // SI4732 has no Dock RSSI. Skip near-silence after one second of PCM.
+          if (si && before < sampleRate * 2 && offset >= sampleRate * 2) {
+            let sum = 0, squares = 0;
+            for (let i = 0; i < sampleRate; i++) {
+              const sample = buffer.readInt16LE(2 * i);
+              sum += sample;
+              squares += sample * sample;
+            }
+            if (squares / sampleRate - (sum / sampleRate) ** 2 < 64) return resolve(null);
+          }
           if (offset === clipBytes) resolve(buffer);
         };
         captureSignal.addEventListener('abort', () => reject(captureSignal.reason), { once: true });

@@ -50,16 +50,32 @@ function hfBlocksRadio() {
   return hfRequestId !== null || radio.hf_pending || (radio.hf && radio.hf.mode !== 'off');
 }
 
-function hfCanTune() {
+function hfCanTune(scanner = false) {
   return radio.hf && !radio.hf_pending && hfRequestId === null && !txSession && !closingTx
     && !radio.preset_busy && !radio.spectrum?.active && !radio.spectrum?.preparing
-    && !radio.channel_scan?.active && !scanAI.status.active;
+    && !radio.channel_scan?.active && (scanner || !scanAI.status.active);
 }
 
 function tuneHf(mode, frequency_khz = 0, preset_id = null) {
   hfRequestId = randomUUID();
   bridge.stdin.write(JSON.stringify({ hf: mode, frequency_khz, preset_id, hf_request_id: hfRequestId }) + '\n');
   publishRadio();
+}
+async function switchReceiver(mode, khz = 0, id = null, signal) {
+  signal?.throwIfAborted();
+  const link = bridge;
+  if (!radio.online || !link?.stdin.writable || !hfCanTune(Boolean(signal))) throw Error('Рация занята');
+  tuneHf(mode, khz, id);
+  const request = hfRequestId;
+  const deadline = Date.now() + 8000;
+  while (hfRequestId === request && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 60));
+    signal?.throwIfAborted();
+  }
+  if (bridge !== link || !radio.online || radio.hf_request_id !== request || radio.hf_error ||
+      radio.hf_pending || radio.hf?.mode !== mode || (id && (radio.current_preset_id !== id || radio.hf.frequency_khz !== khz))) {
+    throw Error('Рация не подтвердила настройку');
+  }
 }
 const stateDirectory = process.env.STATE_DIRECTORY || '/var/lib/sdr-audio';
 const presetsPath = join(stateDirectory, 'frequencies.json');
@@ -81,11 +97,22 @@ if (savedPresets && savedPresets.broadcastEdition !== broadcastEdition) {
   });
   savePresets([...merged, ...incoming.values()]);
 }
+if (savedPresets && !savedPresets.hamEdition) {
+  const defaults = new Map(defaultPresets.map(p => [p.id, p]));
+  const merged = presets.map(p => {
+    const entry = defaults.get(p.id);
+    return entry?.name.endsWith(' · ?') && p.name === `Поиск · ${Math.round(entry.frequency_mhz * 1000)} кГц`
+      ? { ...p, name: entry.name } : p;
+  });
+  const additions = defaultPresets.filter(p => /^ham-(sstv|qrs)-/.test(p.id)
+    && !merged.some(x => x.id === p.id || (x.frequency_mhz === p.frequency_mhz && x.mode === p.mode)));
+  savePresets([...merged, ...additions]);
+}
 const scanAI = new ScanAI({
   stateDirectory,
   port: k5Viewer ? 0 : Number(process.env.SCAN_AI_PORT || 0),
   minimumConfidence: Number(process.env.SCAN_AI_MIN_CONFIDENCE || 0.75),
-  connection: () => ({ radio, bridge, audioReady, pcmStream: encoder?.stdio[3] }),
+  connection: () => ({ switchReceiver, radio, bridge, audioReady, pcmStream: encoder?.stdio[3] }),
   publish: publishRadio,
 });
 await scanAI.load();
@@ -99,7 +126,7 @@ function savePresets(next) {
   const temp = `${presetsPath}.tmp`;
   const file = openSync(temp, 'w', 0o600);
   try {
-    writeFileSync(file, JSON.stringify({ broadcastEdition, presets: next }, null, 2) + '\n');
+    writeFileSync(file, JSON.stringify({ broadcastEdition, hamEdition: true, presets: next }, null, 2) + '\n');
     fsyncSync(file);
   } finally {
     closeSync(file);
@@ -132,9 +159,9 @@ function handlePresetRequest(request, response, pathname, role) {
   let body = '';
   request.on('data', chunk => {
     body += chunk;
-    if (Buffer.byteLength(body) > (scanning ? 32000 : 1024)) request.destroy();
+    if (Buffer.byteLength(body) > (scanning ? 256000 : 1024)) request.destroy();
   });
-  request.on('end', () => {
+  request.on('end', async () => {
     let input;
     try { input = JSON.parse(body); } catch { json(400, { error: 'Некорректный запрос' }); return; }
     if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -157,11 +184,13 @@ function handlePresetRequest(request, response, pathname, role) {
       if (input.action !== 'start' || (input.ids !== undefined && !Array.isArray(input.ids))) {
         json(400, { error: 'Некорректный запрос сканирования' }); return;
       }
-      if (hfBlocksRadio() || txSession || closingTx || radio.preset_busy || (ai && radio.spectrum?.active)) {
+      if (hfRequestId || radio.hf_pending || txSession || closingTx || radio.preset_busy || (ai && radio.spectrum?.active)) {
         json(409, { error: 'Рация занята' }); return;
       }
       const order = input.ids && new Map(input.ids.map((id, index) => [id, index]));
-      const included = presets.filter(preset => !preset.receiver && (!order || order.has(preset.id)));
+      const included = presets.filter(preset => (!preset.receiver || (ai && radio.hf
+        && validSiFrequency(preset.mode, Math.round(preset.frequency_mhz * 1000))
+        && (preset.mode !== 'WFM' || supportsWfm()))) && (!order || order.has(preset.id)));
       const locale = ['en', 'ru', 'fr', 'de', 'zh', 'es'].includes(input.locale) ? input.locale : 'ru';
       if (order) included.sort((a, b) => order.get(a.id) - order.get(b.id));
       else if (input.sort === 'name') included.sort((a, b) => a.name.localeCompare(b.name, locale, { numeric: true }));
@@ -179,15 +208,20 @@ function handlePresetRequest(request, response, pathname, role) {
       const seen = new Set();
       const channels = [];
       for (const preset of ordered) {
-        if (seen.has(preset.frequency_mhz)) continue;
-        seen.add(preset.frequency_mhz);
-        channels.push([preset.id, preset.frequency_mhz, preset.mode]);
+        const key = ai ? `${preset.frequency_mhz}/${preset.mode}` : preset.frequency_mhz;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        channels.push([preset.id, preset.frequency_mhz, preset.mode, ...(preset.receiver ? [true] : [])]);
       }
       if (!channels.length) { json(400, { error: 'В списке нет частот' }); return; }
       if (ai) {
         scanAI.start(channels);
         json(202, scanAI.status);
         return;
+      }
+      if (radio.hf && radio.hf.mode !== 'off') {
+        try { await switchReceiver('off'); }
+        catch (error) { json(409, { error: error.message }); return; }
       }
       const run = randomUUID();
       radio.preset_busy = true;
@@ -212,8 +246,12 @@ function handlePresetRequest(request, response, pathname, role) {
         json(202, withPopularity(preset));
         return;
       }
-      if (hfBlocksRadio() || txSession || closingTx || (radio.preset_busy && !radio.channel_scan?.active)) {
+      if (hfRequestId || radio.hf_pending || txSession || closingTx || (radio.preset_busy && !radio.channel_scan?.active)) {
         json(409, { error: 'Рация занята' }); return;
+      }
+      if (radio.hf && radio.hf.mode !== 'off') {
+        try { await switchReceiver('off'); }
+        catch (error) { json(409, { error: error.message }); return; }
       }
       radio.preset_busy = true;
       bridge.stdin.write(JSON.stringify({ preset_mhz: preset.frequency_mhz, modulation: preset.mode, preset_id: preset.id }) + '\n');
@@ -230,14 +268,11 @@ function handlePresetRequest(request, response, pathname, role) {
     if (action === 'delete') next.splice(index, 1);
     else {
       if (!name || name.length > 100) { json(400, { error: 'Укажите название до 100 символов' }); return; }
-      const fixedReceiver = Boolean(previous?.receiver && !previous.custom);
-      const si = fixedReceiver || frequency_mhz < 18 || mode === 'WFM' || mode === 'LSB'
-        || input.receiver === 'Si4732';
-      if (fixedReceiver) {
-        if (frequency_mhz !== previous.frequency_mhz || mode !== previous.mode) {
-          json(400, { error: 'В записи Si4732 можно изменить название' }); return;
-        }
-      } else if (si) {
+      const unchanged = frequency_mhz === previous?.frequency_mhz && mode === previous?.mode;
+      const si = unchanged ? Boolean(previous?.receiver)
+        : mode === 'WFM' || mode === 'LSB' || (frequency_mhz <= 30 && ['AM', 'USB'].includes(mode))
+          || input.receiver === 'Si4732';
+      if (si) {
         const khz = Math.round(frequency_mhz * 1000);
         if (!validSiFrequency(mode, khz) || frequency_mhz !== khz / 1000) {
           json(400, { error: 'SI4732 · AM/USB/LSB 0,150–30 МГц (1 кГц), WFM 64–108 МГц (10 кГц)' }); return;
@@ -254,14 +289,15 @@ function handlePresetRequest(request, response, pathname, role) {
       }
       const updated = { ...previous, id: action === 'add' ? randomUUID() : input.id, name,
         frequency_mhz: frequency, mode };
-      if (!fixedReceiver) {
+      if (!unchanged) {
+        if (previous?.receiver) {
+          for (const key of ['slots', 'description', 'region', 'receiver', 'section']) delete updated[key];
+        }
         if (si) {
           updated.receiver = 'Si4732';
           updated.custom = true;
           updated.section = mode === 'WFM' ? 'broadcast-fm' : frequency < 0.52 ? 'lw' : frequency < 1.8 ? 'mw' : 'sw';
         } else if (previous?.custom) {
-          delete updated.receiver;
-          delete updated.section;
           delete updated.custom;
         }
       }
@@ -521,7 +557,7 @@ const server = http.createServer((request, response) => {
     const json = (status, data) => response.writeHead(status, {
       'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
     }).end(JSON.stringify(data));
-    if (frequency !== null && (!Number.isFinite(Number(frequency)) || Number(frequency) < 18 || Number(frequency) > 600)) {
+    if (frequency !== null && (!Number.isFinite(Number(frequency)) || Number(frequency) < 0.15 || Number(frequency) > 600)) {
       json(400, { error: 'Некорректная частота' });
       return;
     }

@@ -15,17 +15,17 @@ Control a Quansheng UV-K5 from a browser. The panel shows the radio’s display,
 
 ## SI4732 reception on the UV-K5 V1
 
-Use a V1 radio with the SI4732 hardware modification and [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw). The operator can tune from the **SI4732** panel or select a station. The browser mirrors the full 128 × 64 LCD while the radio changes receivers.
+Use a V1 radio with the SI4732 hardware modification and [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw). The browser mirrors the full 128 × 64 LCD while the radio changes receivers.
 
-| Band | Mode | Step | Examples in the panel (kHz) |
+| Band | Mode | Step | kHz |
 |---|---|---|---|
 | LW, MW and SW · 150–30,000 kHz | AM | 1 kHz | `153`, `1413`, `5990` |
 | Single sideband · 150–30,000 kHz | USB, LSB | 1 kHz | USB `14250`, LSB `7100` |
 | FM broadcast · 64–108 MHz | WFM | 10 kHz | `90300`, `101500` |
 
-The panel takes **kHz**. The **+** dialog saves presets in **MHz**. For 90.3 MHz, select WFM and enter `90300` in the panel or `90.3` in the directory. Below 18 MHz, or for LSB and WFM, the directory selects SI4732 automatically. For AM or USB from 18 to 30 MHz, tick **SI4732** to use it. WFM needs the module’s FM antenna input connected.
+Select a channel to switch receivers automatically. Use **+** to enter MHz, e.g. `0.153` AM or `90.3` WFM. WFM requires the FM input to be connected.
 
-PTT is locked during SI4732 tuning and reception. Press **VHF/UHF** to return to the BK4819 for narrowband FM, the spectrum analyzer, list scanning and Scan AI. In VFO mode, tap **1** to enter a digit or hold **1 BAND** for at least 0.4 seconds and release to change the main receiver’s band.
+PTT is locked during SI4732 tuning and reception. Scan AI supports mixed lists and skips near-silence using audio level on SI4732. Select a main receiver channel to switch back. In VFO mode, tap **1** to enter a digit or hold **1 BAND** for at least 0.4 seconds and release to change the main receiver’s band.
 
 Search by name, MHz or kHz and combine the band and region filters. **Scheduled now · RU** uses the [B26](https://muromdx.com/resources/radioveshchanie-na-russkom-yazyke) snapshot of Russian-language broadcasts in UTC, 25 October 2026 through 27 March 2027. The directory includes Moscow FM, European stations and 40 CRI frequencies. Clear the schedule filter to see local FM and entries without a timetable.
 
