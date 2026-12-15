@@ -33,7 +33,7 @@ DOCK_SESSION = bytes.fromhex("6a 39 57 64")
 SQL_SETTINGS_ADDRESS = 0x0E70
 MODULATIONS = ("FM", "AM", "USB")
 HF_MODES = ("off", "AM", "USB", "LSB", "WFM")
-WFM_FIRMWARES = ("0.32.21w", "0.32.21x")
+WFM_FIRMWARES = ("0.32.21w", "0.32.21x", "0.32.21y")
 HF_FIRMWARES = ("0.32.21h", *WFM_FIRMWARES)
 HF_TIMEOUT = 10.0
 
@@ -179,7 +179,10 @@ def parse_buffer(buf, snapshot, sweep=None, eeprom_replies=None, hf_replies=None
                 changed = True
             elif hf_replies is not None and len(plain) == 10 and plain[:4] == b"\x80\x09\x06\x00":
                 mode, result = plain[4:6]
-                if mode < len(HF_MODES) and result <= 3:
+                if mode == 5:
+                    sequence = int.from_bytes(plain[8:10], "little")
+                    hf_replies[sequence] = ("RSSI", result, int.from_bytes(plain[6:8], "little"))
+                elif mode < len(HF_MODES) and result <= 3:
                     sequence = int.from_bytes(plain[8:10], "little")
                     khz = int.from_bytes(plain[6:8], "little")
                     hf_replies[sequence] = (HF_MODES[mode], result, khz * 10 if HF_MODES[mode] == "WFM" else khz)
@@ -262,6 +265,7 @@ def main(path):
     hf_sequence = 0
     hf_request = None
     hf_replies = {}
+    hf_scan = None
     previous_modulation = None
     restore_modulation = None
     modulation_restoring = None
@@ -320,7 +324,7 @@ def main(path):
 
     def send_hf(operation, khz=0, preset_id=None):
         nonlocal hf_sequence, hf_request
-        hf_sequence = (hf_sequence + 1) & 0xffff
+        hf_sequence = hf_sequence % 65535 + 1
         # Operation 5 uses 10 kHz units to fit the 16-bit Dock field.
         if operation == 5:
             khz //= 10
@@ -329,6 +333,35 @@ def main(path):
         timeout = 1.0 if operation == 0 else HF_TIMEOUT
         hf_request = (hf_sequence, time.monotonic() + timeout, operation, preset_id)
         snapshot["hf_pending"] = True
+
+    def probe_hf():
+        nonlocal hf_sequence
+        hf_sequence = hf_sequence % 65535 + 1
+        point = hf_scan["first"] + len(hf_scan["row"]) * hf_scan["step"]
+        hf_scan.update(sequence=hf_sequence, point=point, deadline=time.monotonic() + 1.5)
+        os.write(fd, frame(0x0880, bytes((6, 0)) + point.to_bytes(2, "little")
+                           + hf_sequence.to_bytes(2, "little")))
+
+    def end_hf_scan():
+        nonlocal hf_scan
+        if hf_scan:
+            snapshot["spectrum"] = hf_scan["previous"]
+            hf_scan = None
+
+    def begin_hf_scan(bins, step):
+        nonlocal hf_scan
+        hf = snapshot["hf"]
+        fm = hf["mode"] == "WFM"
+        scale = 10 if fm else 1
+        low, high = (6400, 10800) if fm else (150, 30000)
+        width = (bins - 1) * step
+        first = max(low, min(high - width, hf["frequency_khz"] // scale - width // 2))
+        hf_scan = dict(first=first, step=step, row=[], previous=snapshot["spectrum"])
+        snapshot["spectrum"] = dict(active=True, hf=True, bins=bins, seq=0, levels=[],
+            run_id=time.monotonic_ns(), center_mhz=(first + width / 2) * scale / 1000,
+            span_mhz=width * scale / 1000, updated_at=None)
+        probe_hf()
+        emit(snapshot)
 
     def hf_blocks_radio():
         return (snapshot["hf_pending"]
@@ -579,10 +612,37 @@ def main(path):
                 if screen_received or (changed and time.monotonic() - last_emit > 0.15):
                     emit(snapshot)
                     last_emit = time.monotonic()
+            # Sequence zero is a local keypad change or the probe watchdog.
+            local = hf_replies.pop(0, None)
+            if local and local[0] != "RSSI" and local[1] in (0, 3):
+                end_hf_scan()
+                snapshot.update(hf=dict(mode=local[0], frequency_khz=local[2]),
+                                hf_error="receiver" if local[1] else None,
+                                current_preset_id=None, modulation_applied=None,
+                                last_seen=time.time(), signal=None)
+                screen_action = (time.monotonic(), False)
+                emit(snapshot)
+            if hf_scan:
+                sample = hf_replies.pop(hf_scan["sequence"], None)
+                if sample and sample[0] == "RSSI" and sample[2] == hf_scan["point"]:
+                    snapshot["last_seen"] = time.time()
+                    row = hf_scan["row"]
+                    row.append(sample[1])
+                    spec = snapshot["spectrum"]
+                    if len(row) == spec["bins"]:
+                        spec.update(levels=row, seq=spec["seq"]+1, updated_at=time.time())
+                        hf_scan["row"] = []
+                        emit(snapshot)
+                    probe_hf()
+                elif sample or time.monotonic() > hf_scan["deadline"]:
+                    end_hf_scan()
+                    snapshot["scan_error"] = "SI4732 RSSI"
+                    send_hf(0)
+                    emit(snapshot)
             if hf_request:
                 sequence, deadline, operation, preset_id = hf_request
                 reply = hf_replies.pop(sequence, None)
-                if reply is not None:
+                if reply is not None and reply[0] != "RSSI":
                     mode, result, khz = reply
                     snapshot["hf"] = {"mode": mode, "frequency_khz": khz}
                     snapshot["last_seen"] = time.time()
@@ -633,6 +693,22 @@ def main(path):
                             after_scan_setup = None
                             snapshot["spectrum"]["preparing"] = False
                         continue
+                    if "hf_scan" in command:
+                        bins, step = command["hf_scan"], command.get("step")
+                        if (not hf_scan and not hf_request and snapshot["hf"]
+                                and snapshot["hf"]["mode"] != "off" and not snapshot["hf_error"]
+                                and (snapshot["firmware"] or "").replace("_", ".").endswith("0.32.21y")
+                                and type(bins) is int and 3 <= bins <= 127 and bins % 2
+                                and type(step) is int and step in (1, 2, 5, 10)):
+                            begin_hf_scan(bins, step)
+                        continue
+                    if hf_scan and ("hf" in command or command.get("scan") == "stop"):
+                        end_hf_scan()
+                        if "hf" not in command:
+                            hf = snapshot["hf"]
+                            send_hf(HF_MODES.index(hf["mode"]) + 1, hf["frequency_khz"], snapshot["current_preset_id"])
+                            emit(snapshot)
+                            continue
                     if "hf" in command:
                         snapshot["hf_request_id"] = command.get("hf_request_id")
                         mode = command["hf"]
@@ -889,6 +965,7 @@ def main(path):
             snapshot["hf"] = None
             snapshot["hf_pending"] = False
             snapshot["hf_error"] = None
+            end_hf_scan()
             snapshot["hf_request_id"] = None
             hf_request = None
             hf_replies.clear()

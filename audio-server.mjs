@@ -43,16 +43,16 @@ function validSiFrequency(mode, khz) {
 }
 
 function supportsWfm() {
-  return Boolean(radio.hf && /0[._]32[._]21[wx]$/.test(radio.firmware));
+  return Boolean(radio.hf && /0[._]32[._]21[wxy]$/.test(radio.firmware));
 }
 
 function hfBlocksRadio() {
   return hfRequestId !== null || radio.hf_pending || (radio.hf && radio.hf.mode !== 'off');
 }
 
-function hfCanTune(scanner = false) {
+function hfCanTune(scanner = false, interruptSweep = false) {
   return radio.hf && !radio.hf_pending && hfRequestId === null && !txSession && !closingTx
-    && !radio.preset_busy && !radio.spectrum?.active && !radio.spectrum?.preparing
+    && !radio.preset_busy && (!radio.spectrum?.active || (interruptSweep && radio.spectrum.hf)) && !radio.spectrum?.preparing
     && !radio.channel_scan?.active && (scanner || !scanAI.status.active);
 }
 
@@ -64,7 +64,7 @@ function tuneHf(mode, frequency_khz = 0, preset_id = null) {
 async function switchReceiver(mode, khz = 0, id = null, signal) {
   signal?.throwIfAborted();
   const link = bridge;
-  if (!radio.online || !link?.stdin.writable || !hfCanTune(Boolean(signal))) throw Error('Рация занята');
+  if (!radio.online || !link?.stdin.writable || !hfCanTune(Boolean(signal), !signal)) throw Error('Рация занята');
   tuneHf(mode, khz, id);
   const request = hfRequestId;
   const deadline = Date.now() + 8000;
@@ -239,7 +239,7 @@ function handlePresetRequest(request, response, pathname, role) {
       if (!radio.online || !bridge?.stdin.writable) { json(503, { error: 'Рация недоступна' }); return; }
       if (preset.receiver) {
         const khz = Math.round(preset.frequency_mhz * 1000);
-        if (!hfCanTune() || !validSiFrequency(preset.mode, khz) || (preset.mode === 'WFM' && !supportsWfm())) {
+        if (!hfCanTune(false, true) || !validSiFrequency(preset.mode, khz) || (preset.mode === 'WFM' && !supportsWfm())) {
           json(409, { error: 'Режим или частота SI4732 сейчас недоступны' }); return;
         }
         tuneHf(preset.mode, khz, preset.id);
@@ -703,10 +703,25 @@ const server = http.createServer((request, response) => {
             response.writeHead(400).end(); return;
           }
           if (!radio.online || !bridge?.stdin.writable) { response.writeHead(503).end(); return; }
-          if (!hfCanTune() || (mode === 'WFM' && !supportsWfm())) { response.writeHead(409).end(); return; }
+          if (!hfCanTune(false, true) || (mode === 'WFM' && !supportsWfm())) { response.writeHead(409).end(); return; }
           tuneHf(mode, mode === 'off' ? 0 : khz);
           response.writeHead(202).end();
           return;
+        }
+        if (pathname === '/api/radio/scan' && radio.hf && radio.hf.mode !== 'off') {
+          if (!radio.online || !bridge?.stdin.writable || !/0[._]32[._]21y$/.test(radio.firmware)) {
+            response.writeHead(409).end(); return;
+          }
+          if (command.action === 'stop' && radio.spectrum?.hf) {
+            bridge.stdin.write('{"scan":"stop"}\n');
+          } else if (command.action === 'start' && hfCanTune() && !radio.hf_error) {
+            const { bins, step } = command;
+            if (!Number.isInteger(bins) || bins < 3 || bins > 127 || !(bins % 2) || ![1,2,5,10].includes(step)) {
+              response.writeHead(400).end(); return;
+            }
+            bridge.stdin.write(JSON.stringify({hf_scan: bins, step}) + '\n');
+          } else { response.writeHead(409).end(); return; }
+          response.writeHead(202).end(); return;
         }
         if (hfBlocksRadio()) { response.writeHead(409).end(); return; }
         if (pathname === '/api/radio/tune') {

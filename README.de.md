@@ -17,6 +17,8 @@ Steuere das Quansheng UV-K5 im Browser. Die Oberfläche zeigt das Funkgerätedis
 
 Für ein UV-K5 V1 mit eingebautem SI4732 verwende [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw). Beim Umschalten zwischen den Empfängern bleibt das vollständige LCD mit 128 × 64 Pixeln sichtbar.
 
+Mit der Testversion **0.32.21y** führt langes Drücken von **0** zu 7100 kHz AM. kHz eingeben und **M** drücken. **F** wechselt AM/USB/LSB. Der Analysator schaltet den Ton während der RSSI-Messung benachbarter Frequenzen stumm. Zum Zurückkehren stoppen oder im Wasserfall eine Frequenz wählen.
+
 | Bereich | Betriebsart | Schrittweite | kHz |
 |---|---|---|---|
 | Lang-, Mittel- und Kurzwelle · 150–30 000 kHz | AM | 1 kHz | `153`, `1413`, `5990` |

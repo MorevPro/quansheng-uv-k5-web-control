@@ -17,6 +17,8 @@ Control a Quansheng UV-K5 from a browser. The panel shows the radio’s display,
 
 Use a V1 radio with the SI4732 hardware modification and [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw). The browser mirrors the full 128 × 64 LCD while the radio changes receivers.
 
+With experimental **0.32.21y**, hold **0** for 7100 kHz AM. Enter kHz and press **M**. **F** cycles AM/USB/LSB. The analyzer pauses audio while it samples neighboring channels. Stop to return or click the waterfall to tune.
+
 | Band | Mode | Step | kHz |
 |---|---|---|---|
 | LW, MW and SW · 150–30,000 kHz | AM | 1 kHz | `153`, `1413`, `5990` |

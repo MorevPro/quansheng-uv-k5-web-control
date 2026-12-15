@@ -58,11 +58,15 @@ def test(legacy, wfm=False, diagnostic=False):
                 command = int.from_bytes(data[:2], "little")
                 received.append((command, data[4:]))
                 if command == 0x0514:
-                    send_reply(b"\x15\x05\x10\x00" + (b"EGZUMER0_32_21q\0" if legacy else b"EGZUMER0_32_21x\0" if diagnostic else b"EGZUMER0_32_21w\0" if wfm else b"EGZUMER0_32_21h\0"))
+                    send_reply(b"\x15\x05\x10\x00" + (b"EGZUMER0_32_21q\0" if legacy else b"EGZUMER0_32_21y\0" if diagnostic else b"EGZUMER0_32_21w\0" if wfm else b"EGZUMER0_32_21h\0"))
                 elif command == 0x0803:
                     os.write(master, b"\xef" + lcd)
                 elif command == 0x0880 and not legacy:
                     operation, _, khz, sequence = struct.unpack("<BBHH", data[4:])
+                    if operation == 6:
+                        time.sleep(0.012)
+                        send_reply(b"\x80\x09\x06\x00" + struct.pack("<BBHH", 5, khz % 100, khz, sequence))
+                        continue
                     if operation:
                         time.sleep(0.22)
                         mode, frequency = operation - 1, khz
@@ -215,6 +219,24 @@ def test(legacy, wfm=False, diagnostic=False):
                     page.wait_for_function("""() => wfCtx.getImageData(194, 0, 12, 1).data
                         .some((v,i) => i % 4 === 0 && v > 150)""", timeout=3500)
                     page.evaluate("tone.stop()")
+                if diagnostic:
+                    page.locator("#scan-start").click()
+                    state = until(lambda d: d["spectrum"].get("hf") and d["spectrum"]["seq"] >= 2)
+                    spec = state["spectrum"]
+                    assert spec["levels"] == [x % 100 for x in range(7088,7113)], spec
+                    assert not state["tx_enabled"]
+                    page.locator("#scan-stop").click()
+                    until(lambda d: not d["spectrum"]["active"] and not d["hf_pending"])
+                    assert frequency == 7100
+                    page.locator("#scan-start").click()
+                    page.wait_for_function("radioSnapshot.spectrum.hf && radioSnapshot.spectrum.seq >= 1")
+                    page.locator("#waterfall").scroll_into_view_if_needed()
+                    plot = page.locator("#waterfall").bounding_box()
+                    page.mouse.click(plot["x"] + plot["width"] * .75, plot["y"] + 2)
+                    until(lambda d: d["hf"]["frequency_khz"] == 7106 and not d["hf_pending"])
+                    send_reply(b"\x80\x09\x06\x00" + struct.pack("<BBHH", 1, 0, 900, 0))
+                    until(lambda d: d["hf"] == {"mode":"AM", "frequency_khz":900})
+                    assert request("POST", "/tx/start")[0] == 409
                 for width in (1440, 768, 390):
                     page.set_viewport_size({"width": width, "height": 1000})
                     size = page.locator("#lcd canvas").bounding_box()

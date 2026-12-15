@@ -17,6 +17,8 @@ Controla el Quansheng UV-K5 desde el navegador. El panel muestra la pantalla de 
 
 Para un UV-K5 V1 con el módulo SI4732 instalado, usa [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw). Al cambiar de receptor se sigue viendo la pantalla LCD completa de 128 × 64 píxeles.
 
+En la versión experimental **0.32.21y**, mantén **0** para entrar en AM a 7100 kHz. Introduce los kHz y pulsa **M**. **F** alterna AM/USB/LSB. El analizador silencia el audio al medir frecuencias cercanas. Detén el barrido para volver o elige una frecuencia en la cascada.
+
 | Banda | Modo | Paso | kHz |
 |---|---|---|---|
 | Onda larga, media y corta · 150–30 000 kHz | AM | 1 kHz | `153`, `1413`, `5990` |
