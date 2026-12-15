@@ -13,79 +13,35 @@ Steuere das Quansheng UV-K5 im Browser. Die Oberfläche zeigt das Funkgerätedis
 
 ![Bedienoberfläche mit Funkgerätedisplay, Spektrum, Wasserfall, Frequenzliste und PTT-Taste](assets/operator-panel.png)
 
+## Empfang mit SI4732 am UV-K5 V1
+
+Für ein UV-K5 V1 mit eingebautem SI4732 verwende [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw). Als Betreiber kannst du im Bereich **SI4732** eine Frequenz eingeben oder einen Sender aus der Liste auswählen. Beim Umschalten zwischen den Empfängern bleibt das vollständige LCD mit 128 × 64 Pixeln sichtbar.
+
+| Bereich | Betriebsart | Schrittweite | Eingabe im Bedienfeld (kHz) |
+|---|---|---|---|
+| Lang-, Mittel- und Kurzwelle · 150–30 000 kHz | AM | 1 kHz | `153`, `1413`, `5990` |
+| Einseitenband · 150–30 000 kHz | USB, LSB | 1 kHz | USB `14250`, LSB `7100` |
+| UKW-Rundfunk · 64–108 MHz | WFM | 10 kHz | `90300`, `101500` |
+
+Im Bedienfeld gilt **kHz**, beim Speichern über **+** gilt **MHz**. Für 90,3 MHz wähle WFM und gib im Bedienfeld `90300` oder in der Liste `90,3` ein. Unter 18 MHz sowie bei LSB und WFM wählt die Liste automatisch den SI4732. Für AM und USB zwischen 18 und 30 MHz aktiviere das Kästchen **SI4732**. WFM benötigt einen angeschlossenen FM-Antenneneingang am Modul.
+
+Während der Abstimmung und des Empfangs mit dem SI4732 ist PTT gesperrt. Mit **VHF/UHF** wechselst du zurück zum BK4819 für Schmalband-FM, Spektrumanalyse, Listensuchlauf und Scan AI. Im VFO-Modus gibt ein kurzer Druck auf **1** die Ziffer ein. Halte **1 BAND** mindestens 0,4 Sekunden lang gedrückt und lasse die Taste los, um das Band des Hauptempfängers zu wechseln.
+
+Suche nach Sendername, MHz oder kHz und kombiniere die Filter für Band und Region. **Jetzt laut Sendeplan · Russisch** nutzt den russischsprachigen Sendeplan [B26](https://muromdx.com/resources/radioveshchanie-na-russkom-yazyke) in UTC vom 25. Oktober 2026 bis 27. März 2027. Die Liste enthält Moskauer UKW-Sender, europäische Programme und 40 CRI-Frequenzen. Deaktiviere den Zeitfilter für lokale Sender und Einträge ohne Sendeplan.
+
+Ein V1 bestätigte alle sieben Frequenzen in der Tabelle. Die LCD-Übertragung und die Rückkehr zu VHF/UHF ohne Neustart funktionierten. Die Verständlichkeit einzelner Sender und die Sperre der physischen PTT-Taste wurden nicht geprüft.
+
 ## Geräte anschließen
 
 Verbinde das Quansheng UV-K5 mit einem Linux-Rechner. Verwende einen passenden USB–UART-Adapter mit 3,3-V-Logik und 38 400 Baud. Über UART laufen Befehle und Anzeigedaten. Für den Empfang verbindest du den Lautsprecherausgang über eine passende Dämpfung mit dem Eingang einer ALSA-Soundkarte. Für Sendeaudio führst du ein separates Kabel vom Soundkartenausgang zum Mikrofoneingang des Funkgeräts.
 
-Installiere die [Quansheng-Dock-Firmware](https://github.com/nicsure/quansheng-dock-fw). Dieses Projekt wurde mit [Version 0.32.21q](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q) getestet. [Quansheng Dock](https://github.com/nicsure/QuanshengDock) ist die ursprüngliche Desktop-Steuerung und die Referenz für das Protokoll.
+Für ein Standardgerät eignet sich [Dock 0.32.21q](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q). Die SI4732-Einträge dienen dort nur zur Information. [Quansheng Dock](https://github.com/nicsure/QuanshengDock) ist die ursprüngliche Desktop-Anwendung und die Referenz für das Protokoll.
 
 ### Anschlussplan
 
-```mermaid
-flowchart LR
-    subgraph TVBOX["Linux"]
-        direction TB
-        TVC["USB: Befehle"]
-        TVA["USB: Audio"]
-    end
-    subgraph MEGA["USB UART (Arduino Mega 2560)"]
-        direction TB
-        MU["USB"]
-        MT["D18 / TX1 — 5 V"]
-        MR["D19 / RX1"]
-        MG["GND"]
-    end
-    subgraph CARD["USB-Soundkarte"]
-        direction TB
-        SU["USB"]
-        OT["3,5-mm-Ausgang: TIP / L"]
-        OR["Ausgang: RING / R — offen lassen"]
-        OG["OUT: SLEEVE / GND"]
-        MI["Mikrofoneingang: TIP / Signal — Soundkarte prüfen (TIP und RING am Eingang können verbunden werden)"]
-        MG2["MIC IN: SLEEVE / GND"]
-    end
-    subgraph RADIO["Quansheng UV-K5"]
-        direction TB
-        subgraph J35["3,5-mm-Stecker"]
-            direction TB
-            T35["TIP — offen lassen"]
-            R35["RING — Mikrofoneingang / Sendeaudio"]
-            S35["SLEEVE — UART RX, keine Masse"]
-        end
-        subgraph J25["2,5-mm-Stecker"]
-            direction TB
-            T25["TIP — Lautsprecherausgang / Empfangsaudio"]
-            R25["RING — UART TX"]
-            S25["SLEEVE — GND"]
-        end
-    end
-    R1["R1: 1 kΩ (?)"]
-    U(("U ≈ 3,3 V (?)"))
-    R2["R2: 2 kΩ (?)"]
-    R3["R3: 47 kΩ"]
-    C1["C1: 47 µF, Pluspol zum Funkgerät"]
-    R4["R4: 47 kΩ"]
-    C2["C2: 1–10 µF ungepolt oder 47 µF mit geprüfter Polarität"]
-    G(("Gemeinsame Masse (GND)"))
-    TVC ---|01| MU
-    TVA ---|02| SU
-    MT ---|03| R1
-    R1 ---|04| U
-    U ---|05| S35
-    U ---|06| R2
-    R2 ---|07| G
-    R25 ---|08| MR
-    OT ---|09| R3
-    R3 ---|10| C1
-    C1 ---|11| R35
-    T25 ---|12| R4
-    R4 ---|13| C2
-    C2 ---|14| MI
-    OG ---|15| G
-    MG2 ---|16| G
-    MG ---|17| G
-    S25 ---|18| G
-```
+[![Audio- und USB–UART-Verbindungen zwischen PC und UV-K5 V1 mit 2,5- und 3,5-mm-Klinkensteckern](assets/scheme-quansheng-pc.png)](assets/scheme-quansheng-pc.png)
+
+Der gestrichelte Spannungsteiler R3/R4 ist für TXD mit 5 V vorgesehen. Bei 3,3-V-TTL verbindest du TXD direkt mit UART RX. Ein Klick öffnet den Plan in Originalgröße.
 
 Lass den Stromversorgungspin des Adapters und die 3,5-mm-Spitze des Funkgeräts frei. Am 3,5-mm-Schaft liegt UART RX an. Die gemeinsame Masse liegt am 2,5-mm-Schaft. Prüfe die Pinbelegung des Soundkarteneingangs und beginne mit niedrigen Audiopegeln.
 
@@ -136,4 +92,4 @@ Für die optionale Verbindung über QDNH brauchst du [qdnh.service](qdnh.service
 
 ## Frequenzliste
 
-[frequency-presets.json](frequency-presets.json) enthält eine Startliste für VHF, UHF und CB mit nummerierten LPD- und PMR-Kanälen sowie den 40 CB-Kanälen des Rasters C. Die Kanalnamen bleiben in ihrer ursprünglichen Schreibweise. Änderungen der gemeinsamen Liste werden in `/var/lib/sdr-audio/frequencies.json` gespeichert. Der Suchlauf hält am ersten Kanal mit erkannter Aktivität an.
+[frequency-presets.json](frequency-presets.json) enthält eine Startliste für VHF, UHF, CB und SI4732 mit nummerierten LPD- und PMR-Kanälen sowie den 40 CB-Kanälen des Rasters C. Die Kanalnamen bleiben in ihrer ursprünglichen Schreibweise. Änderungen der gemeinsamen Liste werden in `/var/lib/sdr-audio/frequencies.json` gespeichert. Der Suchlauf hält am ersten Kanal mit erkannter Aktivität an.

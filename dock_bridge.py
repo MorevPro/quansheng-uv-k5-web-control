@@ -2,7 +2,7 @@
 """Headless bridge for nicsure's Quansheng Dock UART protocol.
 
 Reads JSON commands on stdin and writes JSON snapshots on stdout.  The radio
-firmware is EGZUMER0_32_21q. PTT is gated by the web server and a watchdog.
+firmware supports Dock 0.32.21q and the SI4732 fork. PTT is gated by the web server and a watchdog.
 Protocol reference: https://github.com/nicsure/QuanshengDock (GPL-2.0).
 """
 
@@ -23,7 +23,7 @@ import time
 XOR = bytes.fromhex("16 6c 14 e6 2e 91 0d 40 21 35 d5 40 13 03 e9 80")
 KEYS = {**{str(n): n for n in range(10)},
         "MENU": 10, "UP": 11, "DOWN": 12, "EXIT": 13,
-        "SCAN": 14, "FN": 15, "SIDE1": 18, "SIDE2": 17}
+        "BAND": 1, "SCAN": 14, "FN": 15, "SIDE1": 18, "SIDE2": 17}
 PTT = 16
 RELEASE = 19
 SCREEN_POLL_INTERVAL = 2.0
@@ -32,6 +32,21 @@ SCREEN_REPLY_TIMEOUT = 0.75
 DOCK_SESSION = bytes.fromhex("6a 39 57 64")
 SQL_SETTINGS_ADDRESS = 0x0E70
 MODULATIONS = ("FM", "AM", "USB")
+HF_MODES = ("off", "AM", "USB", "LSB", "WFM")
+WFM_FIRMWARES = ("0.32.21w", "0.32.21x")
+HF_FIRMWARES = ("0.32.21h", *WFM_FIRMWARES)
+HF_TIMEOUT = 10.0
+
+
+def valid_receiver_command(mode, khz, firmware):
+    if type(khz) is not int:
+        return False
+    if mode == "off":
+        return khz == 0
+    if mode == "WFM":
+        return ((firmware or "").replace("_", ".").endswith(WFM_FIRMWARES)
+                and 64000 <= khz <= 108000 and khz % 10 == 0)
+    return mode in ("AM", "USB", "LSB") and 150 <= khz <= 30000
 
 
 def crc16(data):
@@ -90,7 +105,7 @@ def emit(snapshot):
     print(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), flush=True)
 
 
-def parse_buffer(buf, snapshot, sweep=None, eeprom_replies=None):
+def parse_buffer(buf, snapshot, sweep=None, eeprom_replies=None, hf_replies=None):
     changed = False
     screen_received = False
     while buf:
@@ -137,7 +152,12 @@ def parse_buffer(buf, snapshot, sweep=None, eeprom_replies=None):
                 snapshot["cursor"] = {"row": x, "active": bool(row)}
             elif kind == 8:
                 snapshot["signal"] = x
-        elif len(buf) >= 2 and buf[0:2] == b"\xab\xcd":
+        elif buf[0] == 0xab:
+            if len(buf) < 2:
+                break
+            if buf[1] != 0xcd:
+                del buf[0]
+                continue
             if len(buf) < 4:
                 break
             length = int.from_bytes(buf[2:4], "little")
@@ -157,6 +177,12 @@ def parse_buffer(buf, snapshot, sweep=None, eeprom_replies=None):
                 snapshot["online"] = True
                 snapshot["last_seen"] = int(time.time())
                 changed = True
+            elif hf_replies is not None and len(plain) == 10 and plain[:4] == b"\x80\x09\x06\x00":
+                mode, result = plain[4:6]
+                if mode < len(HF_MODES) and result <= 3:
+                    sequence = int.from_bytes(plain[8:10], "little")
+                    khz = int.from_bytes(plain[6:8], "little")
+                    hf_replies[sequence] = (HF_MODES[mode], result, khz * 10 if HF_MODES[mode] == "WFM" else khz)
             elif (eeprom_replies is not None and len(plain) == 16
                   and plain[:4] == b"\x1c\x05\x0c\x00" and plain[6] == 8):
                 eeprom_replies[int.from_bytes(plain[4:6], "little")] = plain[8:16]
@@ -195,6 +221,7 @@ def main(path):
                 "current_preset_id": None, "resume_after_preset_id": None,
                 "battery_v": None, "signal": None, "cursor": None, "screen": {},
                 "screen_b64": None, "last_seen": None, "modulation_applied": None,
+                "hf": None, "hf_pending": False, "hf_error": None, "hf_request_id": None,
                 "spectrum": {"active": False, "center_mhz": 145.5, "span_mhz": 1.0,
                              "bins": 25, "levels": [], "seq": 0, "run_id": 0,
                              "updated_at": None}}
@@ -232,6 +259,9 @@ def main(path):
     keep_scan_open = False
     ptt_id = None
     releasing_ptt_id = None
+    hf_sequence = 0
+    hf_request = None
+    hf_replies = {}
     previous_modulation = None
     restore_modulation = None
     modulation_restoring = None
@@ -287,6 +317,22 @@ def main(path):
         scan_deadline = scan_ready + 1.15
         os.write(fd, frame(command, payload))
         emit(snapshot)
+
+    def send_hf(operation, khz=0, preset_id=None):
+        nonlocal hf_sequence, hf_request
+        hf_sequence = (hf_sequence + 1) & 0xffff
+        # Operation 5 uses 10 kHz units to fit the 16-bit Dock field.
+        if operation == 5:
+            khz //= 10
+        os.write(fd, frame(0x0880, bytes((operation, 0)) + khz.to_bytes(2, "little")
+                           + hf_sequence.to_bytes(2, "little")))
+        timeout = 1.0 if operation == 0 else HF_TIMEOUT
+        hf_request = (hf_sequence, time.monotonic() + timeout, operation, preset_id)
+        snapshot["hf_pending"] = True
+
+    def hf_blocks_radio():
+        return (snapshot["hf_pending"]
+                or (snapshot["hf"] is not None and snapshot["hf"]["mode"] != "off"))
 
     def request_screen(now, retry_if_unchanged=False):
         nonlocal next_poll, screen_reply_deadline, screen_retry_frame
@@ -486,6 +532,7 @@ def main(path):
                 time.sleep(0.05)
                 os.write(fd, frame(0x0801, RELEASE.to_bytes(2, "little")))
                 os.write(fd, frame(0x0514, DOCK_SESSION))
+                send_hf(0)
                 request_screen(time.monotonic())
                 snapshot["device"] = device
                 snapshot["transport_connected"] = True
@@ -517,7 +564,14 @@ def main(path):
                 if not chunk:
                     raise ConnectionError("QDNH disconnected")
                 buf.extend(chunk)
-                changed, screen_received = parse_buffer(buf, snapshot, sweep, settings_replies)
+                was_online = snapshot["online"]
+                changed, screen_received = parse_buffer(buf, snapshot, sweep, settings_replies, hf_replies)
+                # A power cycle can leave the USB adapter open. Re-establish
+                # capabilities when frames return after the initial probe timed out.
+                if (not was_online and snapshot["online"] and hf_request is None
+                        and not ptt_active and not ptt_id):
+                    os.write(fd, frame(0x0514, DOCK_SESSION))
+                    send_hf(0)
                 if screen_received:
                     if screen_action is None and screen_retry_frame == (snapshot["screen_b64"],):
                         screen_action = (time.monotonic() + SCREEN_REDRAW_DELAY, False)
@@ -525,6 +579,36 @@ def main(path):
                 if screen_received or (changed and time.monotonic() - last_emit > 0.15):
                     emit(snapshot)
                     last_emit = time.monotonic()
+            if hf_request:
+                sequence, deadline, operation, preset_id = hf_request
+                reply = hf_replies.pop(sequence, None)
+                if reply is not None:
+                    mode, result, khz = reply
+                    snapshot["hf"] = {"mode": mode, "frequency_khz": khz}
+                    snapshot["last_seen"] = time.time()
+                    if mode != "off":
+                        snapshot["mode"] = "RX"
+                    snapshot["hf_pending"] = False
+                    snapshot["hf_error"] = (None, "invalid", "busy", "receiver")[result]
+                    if operation and result in (0, 3):
+                        snapshot["current_preset_id"] = preset_id if result == 0 else None
+                        snapshot["resume_after_preset_id"] = None
+                        snapshot["modulation_applied"] = None
+                        snapshot["signal"] = None
+                        snapshot["mode"] = "RX" if mode != "off" else None
+                        screen_action = (time.monotonic(), False)
+                    hf_request = None
+                    emit(snapshot)
+                elif time.monotonic() >= deadline:
+                    hf_request = None
+                    if snapshot["hf"] is not None or (snapshot["firmware"] or "").replace("_", ".").endswith(HF_FIRMWARES):
+                        # Keep TX gated until a status query establishes the actual receiver.
+                        snapshot["hf_error"] = "timeout"
+                        send_hf(0)
+                    else:
+                        snapshot["hf_pending"] = False
+                    emit(snapshot)
+            hf_replies.clear()
             if 0 in readable:
                 chunk = os.read(0, 4096)
                 if not chunk:
@@ -549,8 +633,29 @@ def main(path):
                             after_scan_setup = None
                             snapshot["spectrum"]["preparing"] = False
                         continue
+                    if "hf" in command:
+                        snapshot["hf_request_id"] = command.get("hf_request_id")
+                        mode = command["hf"]
+                        khz = command.get("frequency_khz", 0)
+                        if (valid_receiver_command(mode, khz, snapshot["firmware"])
+                                and snapshot["hf"] is not None and hf_request is None
+                                and not (ptt_id or releasing_ptt_id or ptt_active or pending_keys
+                                         or release_at or snapshot["preset_busy"]
+                                         or snapshot["spectrum"]["active"] or snapshot["spectrum"].get("preparing")
+                                         or snapshot["channel_scan"]["active"])):
+                            snapshot["hf_error"] = None
+                            send_hf(HF_MODES.index(mode) + 1, khz, command.get("preset_id"))
+                        else:
+                            snapshot["hf_error"] = "busy"
+                        emit(snapshot)
+                        continue
                     if ptt:
                         session_id = command.get("id")
+                        if hf_blocks_radio() and ptt != "stop":
+                            if ptt == "prepare":
+                                snapshot["ptt_failed"] = session_id
+                                emit(snapshot)
+                            continue
                         if (ptt == "prepare" and isinstance(session_id, str)
                                 and ptt_id is None and not snapshot["preset_busy"]
                                 and not snapshot["spectrum"]["active"]):
@@ -566,6 +671,8 @@ def main(path):
                         elif ptt == "stop" and session_id and not ptt_id and not releasing_ptt_id:
                             snapshot["ptt_released"] = session_id
                             emit(snapshot)
+                        continue
+                    if hf_blocks_radio() and not command.get("refresh"):
                         continue
                     selection = preset_selection(command) if "preset_mhz" in command else None
                     if snapshot["channel_scan"]["active"]:
@@ -716,7 +823,7 @@ def main(path):
                     and pending_keys and now >= next_key_at):
                 key = pending_keys.popleft()
                 os.write(fd, frame(0x0801, KEYS[key].to_bytes(2, "little")))
-                release_at = now + (0.12 if snapshot["preset_busy"] else 0.08)
+                release_at = now + (0.65 if key == "BAND" else 0.12 if snapshot["preset_busy"] else 0.08)
             if (not pending_keys and release_at is None and settings_read is None
                     and preset_tune is None and preset_modulation is None):
                 if after_scan_setup is not None:
@@ -759,7 +866,7 @@ def main(path):
                         and restore_modulation is None and not restore_sql):
                     snapshot["preset_busy"] = False
                     emit(snapshot)
-            if (not snapshot["preset_busy"] and not snapshot["spectrum"]["active"]
+            if (not snapshot["hf_pending"] and not snapshot["preset_busy"] and not snapshot["spectrum"]["active"]
                     and not pending_keys and release_at is None and screen_reply_deadline is None):
                 if screen_action and now >= screen_action[0]:
                     request_screen(now, retry_if_unchanged=screen_action[1])
@@ -779,6 +886,12 @@ def main(path):
             snapshot["current_preset_id"] = None
             snapshot["resume_after_preset_id"] = None
             snapshot["screen_b64"] = None
+            snapshot["hf"] = None
+            snapshot["hf_pending"] = False
+            snapshot["hf_error"] = None
+            snapshot["hf_request_id"] = None
+            hf_request = None
+            hf_replies.clear()
             snapshot["modulation_applied"] = None
             pending_keys.clear()
             release_at = None

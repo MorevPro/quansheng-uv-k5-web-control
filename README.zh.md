@@ -13,79 +13,35 @@
 
 ![操作员界面，显示电台屏幕、频谱、瀑布图、频率列表和 PTT 按钮](assets/operator-panel.png)
 
+## 在 UV-K5 V1 上使用 SI4732 接收广播
+
+已加装 SI4732 模块的 UV-K5 V1 可使用 [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw)。操作员可以在 **SI4732** 面板中输入频率，也可以从频率列表中选择电台。切换接收机时，网页会继续完整显示 128 × 64 像素的 LCD 画面。
+
+| 波段 | 模式 | 步进 | 面板输入示例（kHz） |
+|---|---|---|---|
+| 长波、中波和短波 · 150–30 000 kHz | AM | 1 kHz | `153`、`1413`、`5990` |
+| 单边带 · 150–30 000 kHz | USB、LSB | 1 kHz | USB `14250`、LSB `7100` |
+| 调频广播 · 64–108 MHz | WFM | 10 kHz | `90300`、`101500` |
+
+面板以 **kHz** 为单位，频率列表的 **+** 窗口以 **MHz** 为单位。例如，收听 90.3 MHz 时，选择 WFM，在面板输入 `90300`，或在列表中保存 `90.3`。低于 18 MHz 的频率以及 LSB 和 WFM 模式会自动使用 SI4732。在 18–30 MHz 范围内使用 AM 或 USB 时，请勾选 **SI4732**。接收 WFM 需要接好模块的 FM 天线输入端。
+
+SI4732 调谐和接收期间会锁定 PTT。按 **VHF/UHF** 返回 BK4819，即可使用窄带 FM、频谱分析仪、列表扫描和 Scan AI。在 VFO 模式下，短按 **1** 输入数字，按住 **1 BAND** 至少 0.4 秒后松开可切换主接收机的波段。
+
+可以按电台名称或频率（MHz、kHz）搜索，并组合使用波段和地区筛选条件。**按时间表正在播出 · 俄语** 依据 [B26](https://muromdx.com/resources/radioveshchanie-na-russkom-yazyke) 俄语广播时间表，采用 UTC 时间，有效期为 2026 年 10 月 25 日至 2027 年 3 月 27 日。列表收录了莫斯科调频广播、欧洲电台和中国国际广播电台（CRI）的 40 个频率。关闭时间筛选即可查看本地调频和没有时间表的条目。
+
+在一台 UV-K5 V1 上验证了表中的七个频率，芯片均返回了正确的调谐频率。LCD 画面传输正常，无需重启即可返回 VHF/UHF。尚未验证各电台的收听清晰度及实体 PTT 按键的锁定效果。
+
 ## 连接硬件
 
 将 Quansheng UV-K5 通过兼容的 3.3 V USB 转 UART 适配器连接到 Linux 电脑，波特率设为 38 400。UART 负责传输控制指令和屏幕数据。接收音频时，将电台扬声器输出经适当衰减接到 ALSA 声卡输入。发送音频时，用独立的音频线将声卡输出接到电台麦克风输入。
 
-安装 [Quansheng Dock 固件](https://github.com/nicsure/quansheng-dock-fw)。本项目使用 [0.32.21q 版](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q) 测试。[Quansheng Dock](https://github.com/nicsure/QuanshengDock) 是原始桌面控制工具，也是通信协议的参考。
+未改装的电台可使用 [Dock 0.32.21q](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q)。该版本中的 SI4732 条目仅供查阅。[Quansheng Dock](https://github.com/nicsure/QuanshengDock) 是原版桌面控制程序，也是通信协议的参考。
 
 ### 接线图
 
-```mermaid
-flowchart LR
-    subgraph TVBOX["Linux"]
-        direction TB
-        TVC["USB：控制指令"]
-        TVA["USB：音频"]
-    end
-    subgraph MEGA["USB UART (Arduino Mega 2560)"]
-        direction TB
-        MU["USB"]
-        MT["D18 / TX1 — 5 V"]
-        MR["D19 / RX1"]
-        MG["GND"]
-    end
-    subgraph CARD["USB 声卡"]
-        direction TB
-        SU["USB"]
-        OT["3.5 mm 输出：TIP / L"]
-        OR["输出：RING / R，保持悬空"]
-        OG["OUT: SLEEVE / GND"]
-        MI["麦克风输入：TIP / 信号，请核对声卡（输入端 TIP 和 RING 可以并接）"]
-        MG2["MIC IN: SLEEVE / GND"]
-    end
-    subgraph RADIO["Quansheng UV-K5"]
-        direction TB
-        subgraph J35["3.5 mm 插头"]
-            direction TB
-            T35["TIP：保持悬空"]
-            R35["RING — 麦克风输入 / 发射音频"]
-            S35["SLEEVE — UART RX，不是地线"]
-        end
-        subgraph J25["2.5 mm 插头"]
-            direction TB
-            T25["TIP — 扬声器输出 / 接收音频"]
-            R25["RING — UART TX"]
-            S25["SLEEVE — GND"]
-        end
-    end
-    R1["R1：1 kΩ（？）"]
-    U(("U ≈ 3.3 V（？）"))
-    R2["R2：2 kΩ（？）"]
-    R3["R3：47 kΩ"]
-    C1["C1：47 µF，正极接电台侧"]
-    R4["R4：47 kΩ"]
-    C2["C2：1–10 µF 无极性电容，或使用 47 µF 并确认极性"]
-    G(("公共地 (GND)"))
-    TVC ---|01| MU
-    TVA ---|02| SU
-    MT ---|03| R1
-    R1 ---|04| U
-    U ---|05| S35
-    U ---|06| R2
-    R2 ---|07| G
-    R25 ---|08| MR
-    OT ---|09| R3
-    R3 ---|10| C1
-    C1 ---|11| R35
-    T25 ---|12| R4
-    R4 ---|13| C2
-    C2 ---|14| MI
-    OG ---|15| G
-    MG2 ---|16| G
-    MG ---|17| G
-    S25 ---|18| G
-```
+[![电脑声卡和 USB–UART 与 UV-K5 V1 的 2.5 mm 和 3.5 mm TRS 插头接线图](assets/scheme-quansheng-pc.png)](assets/scheme-quansheng-pc.png)
+
+图中虚线框内的 R3/R4 分压器仅用于 5 V TXD 信号。使用 3.3 V TTL 适配器时，将 TXD 直接接到 UART RX。点击图片可查看原图。
 
 适配器的电源引脚和电台 3.5 mm 插头的尖端保持悬空。3.5 mm 插头的套筒接 UART RX，2.5 mm 插头的套筒是公共地。请核对声卡输入的引脚定义，并从较低的音频电平开始。
 
@@ -136,4 +92,4 @@ sudo systemctl restart sdr-audio
 
 ## 频率列表
 
-[frequency-presets.json](frequency-presets.json) 提供 VHF、UHF 和 CB 的初始频率列表，包含编号的 LPD、PMR 信道，以及 CB C 组的 40 个信道。信道名称保留原文。共享列表的修改保存在 `/var/lib/sdr-audio/frequencies.json`。列表扫描遇到第一个检测到信号的信道时停止。
+[frequency-presets.json](frequency-presets.json) 提供 VHF、UHF、CB 和 SI4732 的初始频率列表，包含编号的 LPD、PMR 信道，以及 CB C 组的 40 个信道。信道名称保留原文。共享列表的修改保存在 `/var/lib/sdr-audio/frequencies.json`。列表扫描遇到第一个检测到信号的信道时停止。

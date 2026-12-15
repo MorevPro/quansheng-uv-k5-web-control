@@ -23,7 +23,7 @@
     .lcd canvas{width:100%;height:auto;max-height:100%;object-fit:contain;image-rendering:pixelated}.lcd.empty{color:#00a825}
     .plotbox{height:clamp(192px,27vh,288px);display:flex;flex-direction:column;padding:10px 12px;position:relative}.plotbox canvas{width:100%;display:block}.plotbox #spectrum{height:0;min-height:0;flex:2}.plotbox #waterfall{height:100%;cursor:crosshair;touch-action:manipulation}.plotbox.blind .waterfall-wrap{display:none}.plotbox .axis{flex:none;height:24px;position:relative;border-top:1px solid #344035;color:#a4baa8;font:11px ui-monospace,monospace}.axis span{position:absolute;top:5px;transform:translateX(-50%);white-space:nowrap}.axis span:first-child{transform:none}.axis span:last-child{transform:translateX(-100%)}
     .plot-meta{display:flex;justify-content:space-between;gap:8px;color:#a6b7a7;font:11px ui-monospace,monospace;white-space:nowrap}.plot-meta strong{color:#00e43a}.waterfall-wrap{position:relative;min-height:0;flex:3}.waterfall-wrap canvas{border:1px solid #263d39}.crosshair{position:absolute;top:0;bottom:0;width:1px;background:#fff9;pointer-events:none;display:none}.waterfall-wrap:hover .crosshair{display:block}.cursor-tip{position:absolute;top:5px;left:8px;background:#061014df;color:#d5ffe1;padding:3px 6px;border:1px solid #48624b;border-radius:4px;font:11px ui-monospace,monospace;pointer-events:none;display:none}.waterfall-wrap:hover .cursor-tip{display:block}
-    .receiver,.workspace,.radio-controls{display:grid;gap:8px;min-width:0}.workspace{grid-template-columns:minmax(0,1fr)}.spectrum-display{position:relative;display:grid;grid-template-columns:min(40%,720px) minmax(0,1fr);gap:8px}.spectrum-display .lcd{aspect-ratio:128 / 64;position:relative}.spectrum-display .plotbox{position:absolute;grid-area:1 / 2 / 2 / 3;inset:0 0 0 clamp(16px,4vw,96px);height:auto;min-height:0}.receiver{grid-template-columns:minmax(0,1fr);align-items:start}.receiver .signal-heading{margin-top:16px}.console .panel{align-self:start}.spectrum-display .lcd canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.receiver-card{background:#1e1e1e;border:1px solid #474747;border-radius:10px;padding:10px;min-width:0}.receiver-card h2{font-size:12px;color:#bbb;margin:0 0 8px;font-weight:600}.receiver-card .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0}.receiver-card button{background:#303030;color:#eee;border:1px solid #555;border-radius:6px;padding:5px 8px}.receiver-card button.selected{border-color:#00d73b;color:#00e73b}.receiver-card button:disabled{opacity:.4}.receiver-card input[type=range]{accent-color:#00df39;min-width:0;flex:1}.receiver-card .readout{font:700 24px ui-monospace,monospace;color:#00e43b}.receiver-card .small{font-size:11px;color:#b2b2b2}.receiver-card select{background:#303030;color:#eee;border:1px solid #555;border-radius:6px;padding:5px}.meter{height:22px;background:#050505;border:1px solid #424242;position:relative;overflow:hidden}.meter-fill{height:100%;width:0;background:linear-gradient(90deg,#00d72a 0 65%,#f1d235 80%,#f45151)}.meter-scale{display:flex;justify-content:space-between;font:10px ui-monospace,monospace;color:#9cdb9e;margin-top:3px}.receiver-card .zoom{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.receiver-card .zoom button{padding:5px 2px}
+    .receiver,.workspace,.radio-controls{display:grid;gap:8px;min-width:0}.workspace{grid-template-columns:minmax(0,1fr)}.spectrum-display{position:relative;display:grid;grid-template-columns:min(40%,720px) minmax(0,1fr);gap:8px}.spectrum-display .lcd{aspect-ratio:128 / 64;position:relative}.spectrum-display .plotbox{position:absolute;grid-area:1 / 2 / 2 / 3;inset:0 0 0 clamp(16px,4vw,96px);height:auto;min-height:0}.receiver{grid-template-columns:minmax(0,1fr);align-items:start}.receiver .signal-heading{margin-top:16px}.console .panel{align-self:start}.spectrum-display .lcd canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.receiver-card{background:#1e1e1e;border:1px solid #474747;border-radius:10px;padding:10px;min-width:0}.receiver-card h2{font-size:12px;color:#bbb;margin:0 0 8px;font-weight:600}.receiver-card .row[hidden]{display:none}.receiver-card .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0}.receiver-card button{background:#303030;color:#eee;border:1px solid #555;border-radius:6px;padding:5px 8px}.receiver-card button.selected{border-color:#00d73b;color:#00e73b}.receiver-card button:disabled{opacity:.4}.receiver-card input[type=range]{accent-color:#00df39;min-width:0;flex:1}.receiver-card .readout{font:700 24px ui-monospace,monospace;color:#00e43b}.receiver-card .small{font-size:11px;color:#b2b2b2}.receiver-card select{background:#303030;color:#eee;border:1px solid #555;border-radius:6px;padding:5px}.meter{height:22px;background:#050505;border:1px solid #424242;position:relative;overflow:hidden}.meter-fill{height:100%;width:0;background:linear-gradient(90deg,#00d72a 0 65%,#f1d235 80%,#f45151)}.meter-scale{display:flex;justify-content:space-between;font:10px ui-monospace,monospace;color:#9cdb9e;margin-top:3px}.receiver-card .zoom{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.receiver-card .zoom button{padding:5px 2px}
     .language{display:flex;align-items:center;gap:5px;font-size:12px;color:#bbb}.language select{background:#313131;color:#eee;border:1px solid #5a5a5a;border-radius:6px;padding:4px}
     .console{margin-top:8px}.keypad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,48px);gap:4px}
     .keypad button,.panel button{background:#313131;color:#e8e8e8;border:1px solid #4b4b4b;border-radius:8px;padding:4px 8px;box-shadow:inset 0 1px #666,0 2px 2px #0006;font-weight:700;transition:background .25s cubic-bezier(.32,.72,0,1),transform .25s cubic-bezier(.32,.72,0,1)}
@@ -73,6 +73,14 @@
     .preset-section-field select{width:100%;min-width:0;font-size:14px;line-height:20px}
     #preset-list .preset-description{grid-column:3 / -1;color:#bbb;font-size:12px;line-height:16px}
     #preset-list .preset-popularity{text-align:right;font-variant-numeric:tabular-nums}
+    #station-search,#hf-frequency{box-sizing:border-box;min-width:0;background:#141414;color:inherit;border:1px solid #555;border-radius:6px;padding:6px 8px}
+    #station-search{flex:1 1 150px}
+    #hf-frequency{width:7em;font-variant-numeric:tabular-nums}
+    #station-info a{color:#a9c8ff}
+    #station-info{line-height:16px;margin:6px 0}
+    #preset-list .in-slot{color:#76e897}
+    #hf-panel .small{line-height:16px}
+    @media(max-width:840px){#preset-list .preset-description{grid-column:1/-1}#preset-list button[data-preset]{grid-template-columns:5em 2.5em minmax(0,1fr) auto;gap:4px}}
     #preset-list p{margin:8px}
     .preset-dialog{background:#272727;color:inherit;border:1px solid #555;border-radius:8px;padding:16px;max-width:calc(100vw - 32px)}
     #scan-ai-log-list{padding:0;margin:0;list-style:none;max-height:304px;overflow:auto;scrollbar-gutter:stable}
@@ -101,6 +109,23 @@
             <option value="" data-i18n="allSections">Все разделы</option>
           </select>
         </label>
+        <div class="row">
+          <input id="station-search" type="search" data-i18n-label="stationSearch">
+          <select id="station-region" data-i18n-label="stationRegion">
+            <option value="" data-i18n="stationRegion"></option>
+            <option value="ru" data-i18n="regionRussia"></option>
+            <option value="eu" data-i18n="regionEurope"></option>
+            <option value="cn" data-i18n="regionChina"></option>
+            <option value="world" data-i18n="regionWorld"></option>
+            <option value="check" data-i18n="regionCheck"></option>
+          </select>
+          <label><input id="station-now" type="checkbox"> <span data-i18n="stationNow"></span></label>
+        </div>
+        <div class="small" id="station-info">
+          <span id="station-count"></span> · <a href="https://muromdx.com/resources/radioveshchanie-na-russkom-yazyke" target="_blank" rel="noopener">B26 · UTC · 25.10.26–27.03.27</a>
+          · <a href="https://nameradio.ru/news/spisok-chastot-i-nazvaniy-fm-radiostantsiy-moskvy/" target="_blank" rel="noopener">FM</a>
+          · <span data-i18n="stationNote"></span>
+        </div>
         <div class="row"><select id="preset-scope" data-i18n-label="frequencyList" hidden>
           <option value="all" data-i18n="allPresets">Все частоты</option>
           <option value="favorites" data-i18n="favoritePresets">Избранное</option>
@@ -127,8 +152,10 @@
           <form id="preset-form">
             <label><span data-i18n="presetName">Название</span><input id="preset-name" required maxlength="100"></label>
             <fieldset id="preset-details">
-              <label><span data-i18n="frequency">Частота</span><input id="preset-frequency" type="number" step="0.00001" min="18" max="600" required></label>
-              <label><span data-i18n="modulation">Модуляция</span><select id="preset-mode"><option>FM</option><option>AM</option><option>USB</option></select></label>
+              <label><span data-i18n="frequency">Частота</span><input id="preset-frequency" type="number" step="0.00001" min="0.15" max="600" required></label>
+              <label><span data-i18n="modulation">Модуляция</span><select id="preset-mode"><option>FM</option><option>AM</option><option>USB</option><option>LSB</option><option>WFM</option></select></label>
+              <label><input type="checkbox" id="preset-si"> SI4732 · 18–30 MHz</label>
+              <small>MHz · AM/USB/LSB 0.150–30 · WFM 64–108 · FM 18–600</small>
             </fieldset>
             <div class="row">
               <button type="submit" data-i18n="savePreset">Сохранить</button>
@@ -142,6 +169,22 @@
         <div class="row"><h2 id="scan-ai-log-title" data-i18n="aiLog">Журнал Scan AI</h2><button id="scan-ai-log-reset" type="button" data-i18n="allPresets" hidden>Все частоты</button></div>
         <div id="scan-ai-log-status" role="status"></div>
         <ul id="scan-ai-log-list"></ul>
+      </section>
+      <section class="receiver-card" id="hf-panel" hidden aria-labelledby="hf-heading">
+        <h2 id="hf-heading">SI4732</h2>
+        <div class="small">LW 153–279 · MW 520–1710 · SW 2300–26100 kHz</div>
+        <div id="hf-range" class="small"></div>
+        <form id="hf-form" class="row">
+          <label><span data-i18n="hfFrequency">Частота, кГц</span>
+            <input id="hf-frequency" type="number" min="150" max="30000" step="1" value="7100" required>
+          </label>
+          <label><span data-i18n="modulation">Модуляция</span>
+            <select id="hf-mode"><option>AM</option><option>USB</option><option>LSB</option><option value="WFM" disabled>WFM</option></select>
+          </label>
+          <button type="submit" data-i18n="hfTune">Настроить SI4732</button>
+          <button type="button" id="hf-exit" data-i18n="hfExit">УКВ</button>
+        </form>
+        <div class="small" id="hf-status" role="status"></div>
       </section>
       <section class="receiver-card"><h2 data-i18n="modulation">Модуляция</h2><div class="row"><button type="button" data-mode="FM">FM</button><button type="button" data-mode="AM">AM</button><button type="button" data-mode="USB">USB</button></div><div class="small" data-i18n="modeNote">Режим выбирается через меню рации. CW, LSB и AMsync этой прошивкой не поддерживаются.</div><div class="row"><label for="volume" data-i18n="volume">Громкость</label><input id="volume" type="range" min="0" max="100" value="80"><label><input id="mute" type="checkbox"> <span data-i18n="mute">Без звука</span></label></div>
       <h2 class="signal-heading" data-i18n="signal">Уровень сигнала</h2><div class="meter"><div id="meter-fill" class="meter-fill"></div></div><div class="meter-scale"><span>S1</span><span>S3</span><span>S5</span><span>S7</span><span>S9</span><span>+</span></div><div id="meter-value" class="small">RSSI —</div><div class="row"><button id="record" type="button" data-i18n="recordStart">● Запись</button><span class="small" data-i18n="recordNote">Запись принимаемого звука в браузере</span></div></section>
@@ -511,11 +554,129 @@ Object.assign(words.ru, {
   manualSi4732: 'Si4732 · настройте частоту вручную в меню рации',
 });
 
+Object.assign(words.en, {
+  modeNote: 'BK4819 · FM, AM, USB. Use the SI4732 panel for broadcast and sideband reception.',
+  stationSearch: 'Station, MHz or kHz', stationRegion: 'All regions', regionRussia: 'Russia', regionEurope: 'Europe',
+  regionChina: 'China · CRI', regionWorld: 'Other countries', regionCheck: 'Unconfirmed',
+  stationNow: 'Scheduled now · RU', stationNote: 'Times are scheduled, reception varies.',
+  wfmNeeded: 'For WFM 64–108 MHz use Dock 0.32.21x',
+  hfFrequency: 'Frequency, kHz', hfTune: 'Tune SI4732', hfExit: 'VHF/UHF', hfOff: 'VHF/UHF',
+  hfPending: 'Switching receiver…', hfReceiver: 'SI4732 did not confirm tuning', hfBusy: 'Radio is busy',
+  hfInvalid: 'Invalid SI4732 frequency or mode', hfTimeout: 'Waiting for receiver status…',
+  hfReceiveOnly: 'Receive only', hfPreset: 'SI4732 reception',
+});
+Object.assign(words.ru, {
+  modeNote: 'BK4819 · FM, AM, USB. Для вещательных станций и приёма SSB используйте панель SI4732.',
+  stationSearch: 'Станция, МГц или кГц', stationRegion: 'Все регионы', regionRussia: 'Россия', regionEurope: 'Европа',
+  regionChina: 'Китай · CRI', regionWorld: 'Другие страны', regionCheck: 'Для проверки',
+  stationNow: 'Сейчас по расписанию · на русском', stationNote: 'Расписание не гарантирует приём.',
+  wfmNeeded: 'Для WFM 64–108 МГц используйте Dock 0.32.21x',
+  hfFrequency: 'Частота, кГц', hfTune: 'Настроить SI4732', hfExit: 'УКВ', hfOff: 'УКВ',
+  hfPending: 'Переключение приёмника…', hfReceiver: 'SI4732 не подтвердил настройку', hfBusy: 'Рация занята',
+  hfInvalid: 'Недопустимая частота или модуляция SI4732', hfTimeout: 'Ожидание ответа приёмника…',
+  hfReceiveOnly: 'Только приём', hfPreset: 'Приём на SI4732',
+});
+Object.assign(words.de, {
+  stationSearch: "Sender, MHz oder kHz",
+  stationRegion: "Alle Regionen",
+  regionRussia: "Russland",
+  regionEurope: "Europa",
+  regionChina: "China · CRI",
+  regionWorld: "Weitere Länder",
+  regionCheck: "Unbestätigt",
+  stationNow: "Jetzt laut Sendeplan · Russisch",
+  stationNote: "Der Sendeplan garantiert keinen Empfang.",
+  hfFrequency: "Frequenz, kHz",
+  hfTune: "SI4732 abstimmen",
+  hfPending: "Empfängerwechsel…",
+  hfReceiver: "SI4732 hat die Frequenz nicht bestätigt",
+  hfBusy: "Funkgerät belegt",
+  hfInvalid: "Ungültige Frequenz oder Betriebsart",
+  hfTimeout: "Warte auf Empfängerstatus…",
+  hfReceiveOnly: "Nur Empfang",
+  hfPreset: "Empfang mit SI4732",
+  wfmNeeded: "Für WFM 64–108 MHz bitte Dock 0.32.21x verwenden",
+  modeNote: "BK4819 · FM, AM, USB. Für Rundfunk und SSB den SI4732 wählen.",
+});
+Object.assign(words.es, {
+  stationSearch: "Emisora, MHz o kHz",
+  stationRegion: "Todas las regiones",
+  regionRussia: "Rusia",
+  regionEurope: "Europa",
+  regionChina: "China · CRI",
+  regionWorld: "Otros países",
+  regionCheck: "Sin confirmar",
+  stationNow: "Ahora según la programación · ruso",
+  stationNote: "El horario no garantiza la recepción.",
+  hfFrequency: "Frecuencia, kHz",
+  hfTune: "Sintonizar SI4732",
+  hfPending: "Cambiando de receptor…",
+  hfReceiver: "El SI4732 no confirmó la frecuencia",
+  hfBusy: "Radio ocupada",
+  hfInvalid: "Frecuencia o modo no válido",
+  hfTimeout: "Esperando al receptor…",
+  hfReceiveOnly: "Solo recepción",
+  hfPreset: "Recepción con SI4732",
+  wfmNeeded: "Para WFM de 64 a 108 MHz usa Dock 0.32.21x",
+  modeNote: "BK4819 · FM, AM, USB. Selecciona SI4732 para radiodifusión y SSB.",
+});
+Object.assign(words.fr, {
+  stationSearch: "Station, MHz ou kHz",
+  stationRegion: "Toutes les régions",
+  regionRussia: "Russie",
+  regionEurope: "Europe",
+  regionChina: "Chine · CRI",
+  regionWorld: "Autres pays",
+  regionCheck: "À vérifier",
+  stationNow: "Au programme maintenant · russe",
+  stationNote: "Les horaires ne garantissent pas la réception.",
+  hfFrequency: "Fréquence en kHz",
+  hfTune: "Régler le SI4732",
+  hfPending: "Changement de récepteur…",
+  hfReceiver: "Le SI4732 n’a pas confirmé la fréquence",
+  hfBusy: "Radio occupée",
+  hfInvalid: "Fréquence ou mode incorrect",
+  hfTimeout: "En attente du récepteur…",
+  hfReceiveOnly: "Réception seule",
+  hfPreset: "Réception sur SI4732",
+  wfmNeeded: "Pour la WFM de 64 à 108 MHz, utilisez Dock 0.32.21x",
+  modeNote: "BK4819 · FM, AM, USB. Sélectionnez le SI4732 pour la radiodiffusion et la BLU.",
+});
+Object.assign(words.zh, {
+  stationSearch: "电台、MHz 或 kHz",
+  stationRegion: "所有地区",
+  regionRussia: "俄罗斯",
+  regionEurope: "欧洲",
+  regionChina: "中国 · CRI",
+  regionWorld: "其他国家",
+  regionCheck: "待核实",
+  stationNow: "按时间表正在播出 · 俄语",
+  stationNote: "播出时间表仅供参考，实际接收效果因地而异。",
+  hfFrequency: "频率（kHz）",
+  hfTune: "调谐 SI4732",
+  hfPending: "正在切换接收机…",
+  hfReceiver: "SI4732 未确认频率",
+  hfBusy: "电台正忙",
+  hfInvalid: "频率或模式无效",
+  hfTimeout: "正在等待接收机响应…",
+  hfReceiveOnly: "仅接收",
+  hfPreset: "SI4732 接收",
+  wfmNeeded: "接收 64–108 MHz 宽带调频请使用 Dock 0.32.21x",
+  modeNote: "BK4819 支持 FM、AM、USB。收听广播和单边带信号请使用 SI4732。",
+});
+const hfPanel = document.getElementById('hf-panel');
+const hfForm = document.getElementById('hf-form');
+const hfFrequency = document.getElementById('hf-frequency');
+const hfMode = document.getElementById('hf-mode');
+const hfExit = document.getElementById('hf-exit');
+const hfStatus = document.getElementById('hf-status');
+let lastHfTuning = '';
 let language = localStorage.getItem('sdr-language') || 'en';
 if (!Object.hasOwn(words, language)) language = 'en';
 const t = key => words[language][key] ?? words.en[key];
 function applyLanguage() {
   document.documentElement.lang = language;
+  document.getElementById('station-search').placeholder = t('stationSearch');
   document.querySelectorAll('[data-i18n]').forEach(element => {
     element.textContent = t(element.dataset.i18n);
   });
@@ -570,16 +731,42 @@ function refresh() {
     : ['RX', 'TX'].includes(data.mode) ? data.mode : t(screenOnly ? 'screenOnly' : 'radioReady'))
     : t(data.transport_connected ? 'radioUnresponsive' : data.multiple_serial_ports ? 'multipleSerial' : 'noSerial');
   dot.classList.toggle('online', online);
-  editable.forEach(control => control.disabled = screenOnly || !isOperator || !online || radioTransmitting() || Boolean(data.preset_busy));
+  const hfActive = Boolean(data.hf && data.hf.mode !== 'off');
+  const hfLocked = hfActive || Boolean(data.hf_pending);
+  hfPanel.hidden = !data.hf;
+  hfMode.querySelector('[value=WFM]').disabled = !data.wfm_supported;
+  if (!data.wfm_supported && hfMode.value === 'WFM') {
+    hfMode.value = 'AM';
+    updateHfRange();
+  }
+  document.getElementById('hf-range').textContent = '150–30000 kHz · ' +
+    (data.wfm_supported ? 'WFM 64000–108000 kHz' : t('wfmNeeded'));
+  hfForm.hidden = !isOperator;
+  const hfReady = online && !screenOnly && Boolean(data.hf) && !data.hf_pending
+    && !radioTransmitting() && !data.tx_restoring && !data.preset_busy
+    && !scanning && !data.spectrum?.preparing && !data.channel_scan?.active && !data.scan_ai?.active;
+  for (const control of hfForm.elements) control.disabled = !hfReady;
+  hfExit.disabled ||= !hfActive;
+  const hfErrorLabels = {receiver: 'hfReceiver', busy: 'hfBusy', invalid: 'hfInvalid', timeout: 'hfTimeout'};
+  const hfTuning = hfActive ? `${data.hf.frequency_khz} kHz · ${data.hf.mode}` : '';
+  if (hfTuning && hfTuning !== lastHfTuning && !data.hf_error) {
+    hfFrequency.value = data.hf.frequency_khz;
+    hfMode.value = data.hf.mode;
+    updateHfRange();
+  }
+  if (!data.hf_error || !hfActive) lastHfTuning = hfTuning;
+  hfStatus.textContent = data.hf_error ? t(hfErrorLabels[data.hf_error]) : data.hf_pending ? t('hfPending')
+    : hfActive ? `${hfTuning} · ${t('hfReceiveOnly')}` : t('hfOff');
+  editable.forEach(control => control.disabled = hfLocked || screenOnly || !isOperator || !online || radioTransmitting() || Boolean(data.preset_busy));
   buttons.forEach(button => button.disabled ||= scanning);
   document.querySelectorAll('[data-mode]').forEach(button => {
     button.disabled ||= scanning || Boolean(data.preset_busy);
     button.classList.toggle('selected', button.dataset.mode === data.modulation_applied);
   });
-  ptt.disabled = !online || !txEnabled || scanning || Boolean(data.tx_restoring)
+  ptt.disabled = hfLocked || !online || !txEnabled || scanning || Boolean(data.tx_restoring)
     || (data.tx_active ? !transmit : Boolean(data.preset_busy));
   if (ptt.disabled && transmit && !transmit.cancelled) stopTransmit();
-  presetRadioBusy = Boolean(data.tx_active || data.tx_restoring || data.preset_busy);
+  presetRadioBusy = hfLocked || Boolean(data.tx_active || data.tx_restoring || data.preset_busy);
   updatePresetButtons();
   ptt.classList.toggle('ready', !ptt.disabled);
   if (!data.screen_b64 || data.screen_b64 !== lastLcdFrame) {
@@ -587,6 +774,10 @@ function refresh() {
     lastLcdFrame = data.screen_b64;
   }
   if (!data.channel_scan?.active && !data.scan_ai?.active) drawSpectrum(data.spectrum);
+  if (hfActive) {
+    document.getElementById('meter-fill').style.width = '0%';
+    document.getElementById('meter-value').textContent = 'RSSI —';
+  }
   currentRadioPresetId = data.current_preset_id || '';
   if (!selectedPresetId && presetRow(currentRadioPresetId)) highlightPreset(currentRadioPresetId, true);
   updateChannelScan(data.channel_scan);
@@ -619,6 +810,7 @@ function connectRadioEvents() {
     syncReceiveAudio();
     updateSoundButton();
     editable.forEach(control => control.disabled = true);
+    for (const control of hfForm.elements) control.disabled = true;
     ptt.disabled = true;
     stopTransmit();
     dot.classList.remove('online');
@@ -640,6 +832,10 @@ function connectRadioEvents() {
   };
 }
 const presetScope = document.getElementById('preset-scope');
+const stationSearch = document.getElementById('station-search');
+const stationRegion = document.getElementById('station-region');
+const stationNow = document.getElementById('station-now');
+const presetSi = document.getElementById('preset-si');
 const presetSection = document.getElementById('preset-section');
 const presetList = document.getElementById('preset-list');
 const presetSort = document.getElementById('preset-sort');
@@ -733,7 +929,7 @@ const presetSections = {
   pmr: ['Портативная связь PMR', 'Personal radio PMR', 0.7],
   lw: ['ДВ вещание', 'LW broadcast', 1500],
   mw: ['СВ вещание', 'MW broadcast', 300],
-  sw: ['КВ вещание', 'SW broadcast', '16–49 m'],
+  sw: ['КВ вещание', 'SW broadcast', '11–130 m'],
   'broadcast-fm': ['FM вещание', 'FM broadcast', 3],
   time: ['Сигналы времени', 'Time signals', '15–120 m'],
   other: ['Другие частоты', 'Other frequencies'],
@@ -802,6 +998,24 @@ function highlightPreset(id, reveal = false) {
   updatePresetButtons();
 }
 
+// B26 times are UTC. 24:00 is the exclusive end of the last hour.
+function slotActive([start, end, rule], now) {
+  const utc = now.toISOString();
+  const time = utc.slice(11, 16);
+  if (utc < '2026-10-25' || utc >= '2027-03-28' || time < start || time >= end) return false;
+  const day = (now.getUTCDay() + 6) % 7;
+  const winter = utc >= '2026-11-01' && utc < '2027-03-07';
+  if (rule.includes('(пн-пт')) return winter || day < 5;
+  if (rule.includes('(до 31') && winter || rule.includes('(с 1 ноября') && !winter) return false;
+  if (rule.startsWith('ежедн.')) return true;
+  if (rule === '2-е и 4-е вс') return day === 6 && [2, 4].includes(Math.ceil(now.getUTCDate() / 7));
+  const names = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+  return rule.split(' (')[0].split(', ').some(part => {
+    const [first, last = first] = part.split('-');
+    return day >= names.indexOf(first) && day <= names.indexOf(last);
+  });
+}
+
 function renderPresets(preferred = selectedPresetId) {
   const scrollTop = presetList.scrollTop;
   const scoped = presets.filter(preset => presetScope.value !== 'favorites' || Object.hasOwn(favorites, preset.id));
@@ -809,7 +1023,7 @@ function renderPresets(preferred = selectedPresetId) {
   const available = new Set(scoped.map(sectionFor));
   const options = Object.keys(presetSections).filter(key => available.has(key))
     .map(key => new Option(sectionLabel(key), key));
-  const isHF = preset => preset.frequency_mhz >= 3 && preset.frequency_mhz < 30 && sectionFor(preset) !== 'cb';
+  const isHF = preset => preset.frequency_mhz >= 2.3 && preset.frequency_mhz <= 30 && sectionFor(preset) !== 'cb';
   if (scoped.some(isHF)) {
     available.add('all-hf');
     options.unshift(new Option(t('allHF'), 'all-hf'));
@@ -820,6 +1034,18 @@ function renderPresets(preferred = selectedPresetId) {
   visiblePresets = !section ? scoped
     : section === 'all-hf' ? scoped.filter(isHF)
     : scoped.filter(preset => sectionFor(preset) === section);
+  const now = new Date();
+  const query = stationSearch.value.trim().toLowerCase().replace(',', '.');
+  const number = Number(query);
+  const current = preset => preset.slots?.some(slot => slotActive(slot, now));
+  visiblePresets = visiblePresets.filter(preset =>
+    (!stationRegion.value || preset.region === stationRegion.value)
+    && (!stationNow.checked || current(preset))
+    && (!query || number === preset.frequency_mhz || number === preset.frequency_mhz * 1000
+      || [preset.name, presetLabel(preset), preset.description, preset.mode,
+      String(preset.frequency_mhz), String(Math.round(preset.frequency_mhz * 1000))].some(
+      value => value?.toLowerCase().includes(query))));
+  document.getElementById('station-count').textContent = visiblePresets.length + ' / ' + presets.length;
   if (presetSort.value === 'frequency') visiblePresets.sort((a, b) => a.frequency_mhz - b.frequency_mhz);
   if (presetSort.value === 'name') visiblePresets.sort((a, b) => presetLabel(a).localeCompare(presetLabel(b), language, { numeric: true }));
   if (presetSort.value === 'popularity') visiblePresets.sort((a, b) =>
@@ -849,9 +1075,12 @@ function renderPresets(preferred = selectedPresetId) {
     description.className = 'preset-description';
     description.textContent = [
       sectionLabel(sectionFor(preset), preset),
-      preset.receiver && t('manualSi4732'),
+      preset.receiver && t('hfPreset'),
       preset.description,
+      preset.slots && 'RU · ' + preset.slots.filter(slot => !stationNow.checked || slotActive(slot, now))
+        .map(([a,b,d]) => a + '–' + b + (d === 'ежедн.' ? '' : ' ' + d)).join(' / ') + ' UTC',
     ].filter(Boolean).join(' · ');
+    if (current(preset)) description.classList.add('in-slot');
     row.append(description);
     channel.append(row);
     if (isOperator && preset.has_scan_ai_log) {
@@ -953,8 +1182,9 @@ function editPreset(preset) {
   presetEditing = preset;
   presetName.value = preset ? (isOperator ? preset.name : (favorites[preset.id] || preset.name)) : '';
   presetFrequency.value = preset?.frequency_mhz ?? '';
-  presetMode.value = preset?.mode ?? 'FM';
-  const manual = Boolean(preset?.receiver);
+  presetMode.value = preset?.mode ?? 'AM';
+  presetSi.checked = Boolean(preset?.receiver && preset.frequency_mhz >= 18 && preset.frequency_mhz <= 30);
+  const manual = Boolean(preset?.receiver && !preset.custom);
   presetDetails.hidden = !isOperator || manual;
   presetDetails.disabled = !isOperator || manual;
   presetFormStatus.textContent = '';
@@ -962,6 +1192,14 @@ function editPreset(preset) {
   presetName.focus();
 }
 
+setInterval(() => {
+  if (!presets.length || document.hidden) return;
+  const focused = document.activeElement?.dataset.preset;
+  if (presetList.contains(document.activeElement) && !focused) return;
+  renderPresets();
+  if (focused) presetRow(focused)?.focus({preventScroll: true});
+}, 60000);
+stationSearch.oninput = stationRegion.onchange = stationNow.onchange =
 presetSection.onchange = presetScope.onchange = () => {
   presetStatus.textContent = '';
   presetList.scrollTop = 0;
@@ -1013,8 +1251,13 @@ document.getElementById('preset-form').onsubmit = async event => {
   updatePresetButtons();
   try {
     presets = await presetAPI('', {action: presetEditing ? 'update' : 'add', id: presetEditing?.id,
-      name, frequency_mhz: presetEditing?.receiver ? presetEditing.frequency_mhz : Number(presetFrequency.value),
-      mode: presetEditing?.receiver ? presetEditing.mode : presetMode.value});
+      name, frequency_mhz: presetDetails.disabled ? presetEditing.frequency_mhz : Number(presetFrequency.value),
+      receiver: presetSi.checked && presetFrequency.valueAsNumber <= 30 ? 'Si4732' : undefined,
+      mode: presetDetails.disabled ? presetEditing.mode : presetMode.value});
+    if (!presetEditing) {
+      stationSearch.value = stationRegion.value = presetSection.value = '';
+      stationNow.checked = false;
+    }
     renderPresets(presetEditing?.id ?? presets.at(-1)?.id);
     presetDialog.close();
   } catch (error) { presetFormStatus.textContent = error.message; }
@@ -1026,9 +1269,12 @@ presetList.onclick = async event => {
   highlightPreset(id);
   presetStatus.textContent = '';
   const selection = presets.find(preset => preset.id === id);
-  if (selection?.receiver) {
+  const hfPreset = selection?.receiver && radioSnapshot?.hf &&
+    (selection.mode === 'WFM' ? radioSnapshot.wfm_supported : ['AM', 'USB', 'LSB'].includes(selection.mode)
+      && selection.frequency_mhz >= 0.15 && selection.frequency_mhz <= 30);
+  if (selection?.receiver && !hfPreset) {
     const frequency = selection.frequency_mhz.toLocaleString(language, { maximumFractionDigits: 5 });
-    presetStatus.textContent = `${presetLabel(selection)} · ${frequency} MHz · ${selection.mode} · ${t('manualSi4732')}`;
+    presetStatus.textContent = `${presetLabel(selection)} · ${frequency} MHz · ${selection.mode} · ${t(selection.mode === 'WFM' ? 'wfmNeeded' : 'manualSi4732')}`;
     return;
   }
   if (!online || radioTransmitting() || screenOnly || scanAI.active) return;
@@ -1038,7 +1284,7 @@ presetList.onclick = async event => {
   try {
     const preset = await presetAPI('/select', {id});
     presetRadioBusy = true;
-    showTunedPreset(preset, false);
+    if (!hfPreset) showTunedPreset(preset, false);
   } catch (error) { presetStatus.textContent = error.message; }
   finally { presetRequestPending = false; updatePresetButtons(); refresh(); }
 };
@@ -1049,7 +1295,7 @@ async function togglePresetScan(ai) {
   try {
     const input = (ai ? scanAI : channelScan).active ? {action:'stop'} : {
       action:'start', sort: presetSort.value, locale: language, start_id: selectedPresetId,
-      ...(presetSection.value || presetScope.value === 'favorites'
+      ...(stationSearch.value || stationRegion.value || stationNow.checked || presetSection.value || presetScope.value === 'favorites'
         ? {ids: visiblePresets.filter(preset => !preset.receiver).map(preset => preset.id)} : {}),
     };
     const result = await presetAPI(ai ? '/scan-ai' : '/scan', input);
@@ -1064,7 +1310,46 @@ window.addEventListener('focus', loadPresets);
 loadPresets();
 
 async function postCommand(path,body){if(!isOperator)return;const r=await fetch('/api/radio/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-SDR-Control':'1'},body:JSON.stringify(body)});if(!r.ok)throw Error('Команда не отправлена: '+r.status)}
-document.getElementById('controls').addEventListener('click',async e=>{const key=e.target.closest('button[data-key]')?.dataset.key;if(!key||!online||scanning||radioTransmitting()||radioSnapshot?.preset_busy)return;message.textContent='';try{await postCommand('key',{key})}catch(err){message.textContent=err.message}});
+async function applyHf(mode, frequency_khz) {
+  for (const control of hfForm.elements) control.disabled = true;
+  try {
+    await postCommand('hf', {mode, frequency_khz});
+  } catch (error) {
+    refresh();
+    hfStatus.textContent = error.message;
+  }
+}
+function updateHfRange() {
+  const fm = hfMode.value === 'WFM';
+  hfFrequency.min = fm ? 64000 : 150;
+  hfFrequency.max = fm ? 108000 : 30000;
+  hfFrequency.step = fm ? 10 : 1;
+  if (!hfFrequency.validity.valid) hfFrequency.value = fm ? 87500 : 7100;
+}
+hfMode.onchange = updateHfRange;
+hfForm.addEventListener('submit', event => {
+  event.preventDefault();
+  void applyHf(hfMode.value, hfFrequency.valueAsNumber);
+});
+hfExit.onclick = () => applyHf('off', 0);
+const keypad = document.getElementById('controls');
+const bandKey = keypad.querySelector('[data-key="1"]');
+let bandPressStart = null;
+bandKey.addEventListener('pointerdown', event => {
+  if (event.isPrimary && event.button === 0) bandPressStart = performance.now();
+});
+bandKey.addEventListener('pointercancel', () => { bandPressStart = null; });
+bandKey.addEventListener('contextmenu', event => event.preventDefault());
+keypad.addEventListener('click', async event => {
+  let key = event.target.closest('button[data-key]')?.dataset.key;
+  if (key === '1' && event.detail && bandPressStart !== null && performance.now() - bandPressStart >= 400) {
+    key = 'BAND';
+  }
+  bandPressStart = null;
+  if (!key || !online || scanning || radioTransmitting() || radioSnapshot?.preset_busy) return;
+  message.textContent = '';
+  try { await postCommand('key', {key}); } catch (error) { message.textContent = error.message; }
+});
 scanStart.addEventListener('click',async()=>{const center=Number(centerInput.value),span=Number(spanInput.value),rawBins=Number(binsInput.value),bins=rawBins===0?0:Math.max(3,rawBins|1);if(!Number.isFinite(center)||center-span/2<50||center+span/2>600){message.textContent='Диапазон должен быть от 50 до 600 МГц';return}message.textContent='';try{if(bins===0)await postCommand('scan',{action:'stop'});else await postCommand('scan',{action:'start',center_mhz:center,span_mhz:span,bins});refresh()}catch(err){message.textContent=err.message}});
 binsInput.addEventListener('input',()=>{const value=Number(binsInput.value);document.getElementById('bins-value').textContent=value===0?'Стоп':Math.max(3,value|1)});
 scanStop.addEventListener('click',async()=>{message.textContent='';try{await postCommand('scan',{action:'stop'});refresh()}catch(err){message.textContent=err.message}});

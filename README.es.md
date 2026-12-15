@@ -13,79 +13,35 @@ Controla el Quansheng UV-K5 desde el navegador. El panel muestra la pantalla de 
 
 ![Panel del operador con pantalla de radio, espectro, cascada, lista de frecuencias y botón PTT](assets/operator-panel.png)
 
+## Recepción con SI4732 en el UV-K5 V1
+
+Para un UV-K5 V1 con el módulo SI4732 instalado, usa [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw). El operador puede introducir una frecuencia en el panel **SI4732** o seleccionar una emisora de la lista. Al cambiar de receptor se sigue viendo la pantalla LCD completa de 128 × 64 píxeles.
+
+| Banda | Modo | Paso | Ejemplos en el panel (kHz) |
+|---|---|---|---|
+| Onda larga, media y corta · 150–30 000 kHz | AM | 1 kHz | `153`, `1413`, `5990` |
+| Banda lateral única · 150–30 000 kHz | USB, LSB | 1 kHz | USB `14250`, LSB `7100` |
+| Radiodifusión FM · 64–108 MHz | WFM | 10 kHz | `90300`, `101500` |
+
+El panel usa **kHz** y el formulario **+** de la lista usa **MHz**. Para 90,3 MHz, selecciona WFM e introduce `90300` en el panel o `90,3` en la lista. Por debajo de 18 MHz y en los modos LSB y WFM, la lista selecciona el SI4732 automáticamente. Para AM o USB entre 18 y 30 MHz, marca **SI4732**. WFM requiere que la entrada de antena FM del módulo esté conectada.
+
+El PTT queda bloqueado durante la sintonización y la recepción con el SI4732. Pulsa **VHF/UHF** para volver al BK4819 y usar la FM de banda estrecha, el analizador de espectro, el barrido de la lista y Scan AI. En modo VFO, un toque en **1** introduce el dígito. Mantén pulsado **1 BAND** al menos 0,4 segundos y suéltalo para cambiar la banda del receptor principal.
+
+Busca por nombre, MHz o kHz y combina los filtros de banda y región. **Ahora según la programación · ruso** aplica los horarios [B26](https://muromdx.com/resources/radioveshchanie-na-russkom-yazyke) en UTC del 25 de octubre de 2026 al 27 de marzo de 2027. La lista incluye emisoras FM de Moscú, estaciones europeas y 40 frecuencias de CRI. Desactiva el filtro horario para ver la FM local y las entradas sin horario.
+
+Un UV-K5 V1 confirmó las siete frecuencias de la tabla. La transmisión de la pantalla LCD y el retorno a VHF/UHF funcionaron sin reiniciar. Quedan por comprobar la inteligibilidad de cada emisora y el bloqueo del botón PTT físico.
+
 ## Equipo que hay que conectar
 
 Conecta el Quansheng UV-K5 a un ordenador con Linux mediante un adaptador USB–UART compatible de 3,3 V. Configúralo a 38 400 baudios. El UART transporta órdenes y datos de pantalla. Para escuchar, conecta la salida del altavoz de la radio a la entrada de una tarjeta de sonido ALSA con la atenuación adecuada. Para transmitir audio, conecta por separado la salida de la tarjeta a la entrada de micrófono de la radio.
 
-Instala el [firmware Quansheng Dock](https://github.com/nicsure/quansheng-dock-fw). El proyecto se ha probado con la [versión 0.32.21q](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q). [Quansheng Dock](https://github.com/nicsure/QuanshengDock) es el programa original de escritorio y la referencia del protocolo.
+Para una radio de serie, usa [Dock 0.32.21q](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q). En esa versión, las entradas SI4732 sirven de referencia. [Quansheng Dock](https://github.com/nicsure/QuanshengDock) es el programa de escritorio original y la referencia del protocolo.
 
 ### Esquema de conexiones
 
-```mermaid
-flowchart LR
-    subgraph TVBOX["Linux"]
-        direction TB
-        TVC["USB: órdenes"]
-        TVA["USB: audio"]
-    end
-    subgraph MEGA["USB UART (Arduino Mega 2560)"]
-        direction TB
-        MU["USB"]
-        MT["D18 / TX1 — 5 V"]
-        MR["D19 / RX1"]
-        MG["GND"]
-    end
-    subgraph CARD["Tarjeta de sonido USB"]
-        direction TB
-        SU["USB"]
-        OT["Salida de 3,5 mm: TIP / L"]
-        OR["Salida: RING / R — dejar sin conectar"]
-        OG["OUT: SLEEVE / GND"]
-        MI["Entrada de micrófono: TIP / señal — verificar la tarjeta (se pueden unir TIP y RING de la entrada)"]
-        MG2["MIC IN: SLEEVE / GND"]
-    end
-    subgraph RADIO["Quansheng UV-K5"]
-        direction TB
-        subgraph J35["Conector de 3,5 mm"]
-            direction TB
-            T35["TIP — dejar sin conectar"]
-            R35["RING — entrada de micrófono / audio TX"]
-            S35["SLEEVE — UART RX, no es masa"]
-        end
-        subgraph J25["Conector de 2,5 mm"]
-            direction TB
-            T25["TIP — salida de altavoz / audio RX"]
-            R25["RING — UART TX"]
-            S25["SLEEVE — GND"]
-        end
-    end
-    R1["R1: 1 kΩ (?)"]
-    U(("U ≈ 3,3 V (?)"))
-    R2["R2: 2 kΩ (?)"]
-    R3["R3: 47 kΩ"]
-    C1["C1: 47 µF, terminal positivo hacia la radio"]
-    R4["R4: 47 kΩ"]
-    C2["C2: 1–10 µF no polarizado o 47 µF previa comprobación de la polaridad"]
-    G(("Masa común (GND)"))
-    TVC ---|01| MU
-    TVA ---|02| SU
-    MT ---|03| R1
-    R1 ---|04| U
-    U ---|05| S35
-    U ---|06| R2
-    R2 ---|07| G
-    R25 ---|08| MR
-    OT ---|09| R3
-    R3 ---|10| C1
-    C1 ---|11| R35
-    T25 ---|12| R4
-    R4 ---|13| C2
-    C2 ---|14| MI
-    OG ---|15| G
-    MG2 ---|16| G
-    MG ---|17| G
-    S25 ---|18| G
-```
+[![Conexiones de audio y USB–UART entre el PC y las clavijas TRS de 2,5 y 3,5 mm del UV-K5 V1](assets/scheme-quansheng-pc.png)](assets/scheme-quansheng-pc.png)
+
+El divisor R3/R4 en línea discontinua se usa con una señal TXD de 5 V. Con un adaptador TTL de 3,3 V, conecta TXD directamente a UART RX. Pulsa el esquema para verlo a tamaño completo.
 
 Deja sin conectar el pin de alimentación del adaptador y la punta del conector de 3,5 mm de la radio. La base del conector de 3,5 mm lleva UART RX. La masa común está en la base del conector de 2,5 mm. Comprueba los contactos de la entrada de la tarjeta de sonido y empieza con un nivel de audio bajo.
 
@@ -136,4 +92,4 @@ Para usar QDNH, utiliza [qdnh.service](qdnh.service), [start-qdnh.py](start-qdnh
 
 ## Lista de frecuencias
 
-[frequency-presets.json](frequency-presets.json) contiene una lista inicial de VHF, UHF y CB, con los canales numerados LPD y PMR y los 40 canales de la cuadrícula C de CB. Los nombres de los canales conservan su grafía original. Los cambios en la lista común se guardan en `/var/lib/sdr-audio/frequencies.json`. El escaneo se detiene en el primer canal con actividad detectada.
+[frequency-presets.json](frequency-presets.json) contiene una lista inicial de VHF, UHF, CB y SI4732, con los canales numerados LPD y PMR y los 40 canales de la cuadrícula C de CB. Los nombres de los canales conservan su grafía original. Los cambios en la lista común se guardan en `/var/lib/sdr-audio/frequencies.json`. El escaneo se detiene en el primer canal con actividad detectada.

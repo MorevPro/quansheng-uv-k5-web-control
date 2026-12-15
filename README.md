@@ -13,79 +13,35 @@ Control a Quansheng UV-K5 from a browser. The panel shows the radio’s display,
 
 ![Operator panel showing the radio display, spectrum, waterfall, frequency list and PTT](assets/operator-panel.png)
 
+## SI4732 reception on the UV-K5 V1
+
+Use a V1 radio with the SI4732 hardware modification and [Dock 0.32.21x](https://github.com/MorevPro/quansheng-dock-fw). The operator can tune from the **SI4732** panel or select a station. The browser mirrors the full 128 × 64 LCD while the radio changes receivers.
+
+| Band | Mode | Step | Examples in the panel (kHz) |
+|---|---|---|---|
+| LW, MW and SW · 150–30,000 kHz | AM | 1 kHz | `153`, `1413`, `5990` |
+| Single sideband · 150–30,000 kHz | USB, LSB | 1 kHz | USB `14250`, LSB `7100` |
+| FM broadcast · 64–108 MHz | WFM | 10 kHz | `90300`, `101500` |
+
+The panel takes **kHz**. The **+** dialog saves presets in **MHz**. For 90.3 MHz, select WFM and enter `90300` in the panel or `90.3` in the directory. Below 18 MHz, or for LSB and WFM, the directory selects SI4732 automatically. For AM or USB from 18 to 30 MHz, tick **SI4732** to use it. WFM needs the module’s FM antenna input connected.
+
+PTT is locked during SI4732 tuning and reception. Press **VHF/UHF** to return to the BK4819 for narrowband FM, the spectrum analyzer, list scanning and Scan AI. In VFO mode, tap **1** to enter a digit or hold **1 BAND** for at least 0.4 seconds and release to change the main receiver’s band.
+
+Search by name, MHz or kHz and combine the band and region filters. **Scheduled now · RU** uses the [B26](https://muromdx.com/resources/radioveshchanie-na-russkom-yazyke) snapshot of Russian-language broadcasts in UTC, 25 October 2026 through 27 March 2027. The directory includes Moscow FM, European stations and 40 CRI frequencies. Clear the schedule filter to see local FM and entries without a timetable.
+
+One V1 confirmed tuning at all seven frequencies above and returned to VHF/UHF without a restart. This test covered frequency readback and LCD updates. Station intelligibility and the physical PTT lock were not tested.
+
 ## What to connect
 
 Connect a Quansheng UV-K5 to a Linux computer. Use a compatible 3.3 V USB–UART adapter at 38,400 baud. The UART carries commands and display data. For sound, connect the radio’s speaker output to the input of an ALSA sound card with suitable attenuation. To transmit audio, run a separate connection from the sound card output to the radio’s microphone input.
 
-The radio runs [Quansheng Dock firmware](https://github.com/nicsure/quansheng-dock-fw). This project was tested with [version 0.32.21q](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q). [Quansheng Dock](https://github.com/nicsure/QuanshengDock) is the upstream desktop controller and protocol reference.
+For a standard radio, use [Dock 0.32.21q](https://github.com/nicsure/quansheng-dock-fw/releases/tag/0.32.21q). SI4732 entries are reference-only on that version. [Quansheng Dock](https://github.com/nicsure/QuanshengDock) is the original desktop client and protocol reference.
 
 ### Wiring diagram
 
-```mermaid
-flowchart LR
-    subgraph TVBOX["Linux"]
-        direction TB
-        TVC["USB: commands"]
-        TVA["USB: audio"]
-    end
-    subgraph MEGA["USB UART (Arduino Mega 2560)"]
-        direction TB
-        MU["USB"]
-        MT["D18 / TX1 — 5 V"]
-        MR["D19 / RX1"]
-        MG["GND"]
-    end
-    subgraph CARD["USB sound card"]
-        direction TB
-        SU["USB"]
-        OT["3.5 mm OUT: TIP / L"]
-        OR["OUT: RING / R — leave open"]
-        OG["OUT: SLEEVE / GND"]
-        MI["MIC IN: TIP / signal — check sound card (input TIP and RING may be joined)"]
-        MG2["MIC IN: SLEEVE / GND"]
-    end
-    subgraph RADIO["Quansheng UV-K5"]
-        direction TB
-        subgraph J35["3.5 mm plug"]
-            direction TB
-            T35["TIP — leave open"]
-            R35["RING — MIC IN / TX audio"]
-            S35["SLEEVE — UART RX, not ground"]
-        end
-        subgraph J25["2.5 mm plug"]
-            direction TB
-            T25["TIP — speaker out / RX audio"]
-            R25["RING — UART TX"]
-            S25["SLEEVE — GND"]
-        end
-    end
-    R1["R1: 1 kΩ (?)"]
-    U(("U ≈ 3.3 V (?)"))
-    R2["R2: 2 kΩ (?)"]
-    R3["R3: 47 kΩ"]
-    C1["C1: 47 µF, positive terminal toward the radio"]
-    R4["R4: 47 kΩ"]
-    C2["C2: 1–10 µF non-polarized or 47 µF with polarity checked"]
-    G(("Common GND"))
-    TVC ---|01| MU
-    TVA ---|02| SU
-    MT ---|03| R1
-    R1 ---|04| U
-    U ---|05| S35
-    U ---|06| R2
-    R2 ---|07| G
-    R25 ---|08| MR
-    OT ---|09| R3
-    R3 ---|10| C1
-    C1 ---|11| R35
-    T25 ---|12| R4
-    R4 ---|13| C2
-    C2 ---|14| MI
-    OG ---|15| G
-    MG2 ---|16| G
-    MG ---|17| G
-    S25 ---|18| G
-```
+[![PC audio and USB–UART connections to the UV-K5 V1 via 2.5 mm and 3.5 mm TRS plugs](assets/scheme-quansheng-pc.png)](assets/scheme-quansheng-pc.png)
+
+The diagram shows the optional R3/R4 divider for a 5 V TXD signal. With a 3.3 V TTL adapter, connect TXD directly to UART RX. Click the diagram for the full-size image.
 
 Leave the adapter’s power pin and the radio’s 3.5 mm tip open. The 3.5 mm sleeve carries UART RX. The common ground is the 2.5 mm sleeve. Check the sound card’s input pinout and start with low audio levels.
 
@@ -145,7 +101,7 @@ Optional QDNH setup uses [qdnh.service](qdnh.service), [start-qdnh.py](start-qdn
 
 ## Frequency list
 
-[frequency-presets.json](frequency-presets.json) contains starter entries for VHF, UHF and CB. It includes the numbered LPD and PMR channels in UHF and 40 CB channels in grid C. Channel names keep their original spelling. Shared edits are saved in `/var/lib/sdr-audio/frequencies.json`. The scanner stops on the first channel with detected activity.
+[frequency-presets.json](frequency-presets.json) contains starter entries for VHF, UHF, CB and SI4732. It includes the numbered LPD and PMR channels in UHF and 40 CB channels in grid C. Channel names keep their original spelling. Shared edits are saved in `/var/lib/sdr-audio/frequencies.json`. The scanner stops on the first channel with detected activity.
 
 ## Scan AI
 
