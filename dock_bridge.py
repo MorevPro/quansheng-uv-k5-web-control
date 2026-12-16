@@ -558,6 +558,7 @@ def main(path):
             try:
                 fd = (qdnh_open(qdnh_host, qdnh_port, qdnh_password)
                       if qdnh_host else serial_open(device))
+                connected_at = time.monotonic()
                 buf.clear()
                 # QuanshengDock performs this harmless wake/redraw key cycle
                 # before requesting the screen (Comms.OpenPortLoop).
@@ -949,12 +950,18 @@ def main(path):
                     screen_action = None
                 elif screen_action is None and now >= next_poll:
                     request_screen(now)
+            if os.getenv("RADIO_PROTOCOL") == "auto" and not qdnh_host and not ptt_id:
+                # The adapter can stay attached across a radio reboot.
+                if (not snapshot["online"] and now-connected_at > 6) or (snapshot["firmware"] or "").startswith("TA1JS"):
+                    return
             if snapshot["last_seen"] and time.time() - snapshot["last_seen"] > 20 and snapshot["online"]:
                 snapshot["online"] = False
                 snapshot["modulation_applied"] = None
                 emit(snapshot)
         except (OSError, ConnectionError):
             os.close(fd)
+            if os.getenv("RADIO_PROTOCOL") == "auto" and not qdnh_host:
+                return
             fd = None
             snapshot["online"] = False
             snapshot["transport_connected"] = False

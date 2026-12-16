@@ -86,6 +86,37 @@
     .preset-dialog label{display:grid;gap:4px;margin-bottom:8px}
     .preset-dialog fieldset{margin:0;padding:0;border:0}
     .preset-dialog input{background:#181818;color:inherit;border:1px solid #666;border-radius:4px;padding:4px 8px}
+    .receiver-side{display:grid;min-width:0;gap:8px}
+    .ta-active .console{grid-template-columns:minmax(0,1fr)}
+    .ta-active .console .panel,#ta-panel[hidden],#ta-panel [hidden],#scan-ai-log [hidden],#ta-width[hidden]{display:none!important}
+    @media(min-width:900px){
+      .ta-active .receiver:has(.log-card:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr)) clamp(308px,25%,480px)}
+    }
+    @media(min-width:700px) and (max-width:899px){
+      .ta-active .receiver-side{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+    }
+    #ta-panel{display:grid;gap:6px}
+    #ta-panel header,#ta-tabs,#ta-panel footer{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+    #ta-tabs{margin-left:auto}
+    #ta-panel form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+    #ta-panel label{display:flex;align-items:center;min-width:0;gap:4px;padding:5px 7px;background:#303030;border:1px solid #555;border-radius:6px;color:#bbb;font-size:12px}
+    #ta-panel label span{white-space:nowrap;flex:none}
+    #ta-panel label:focus-within{border-color:#00d73b}
+    #ta-panel input{background:transparent;border:0;padding:0;outline:none;color:#eee;font:inherit;font-size:14px;min-width:0;flex:1;width:0;text-align:right;appearance:textfield}
+    #ta-panel input::-webkit-inner-spin-button{appearance:none}
+    #ta-panel input:disabled{opacity:1;-webkit-text-fill-color:#ccc}
+    #ta-panel button{padding:5px 7px}
+    #ta-panel .full,#ta-note{grid-column:1/-1}
+    #ta-panel footer{justify-content:flex-end}
+    #ta-count{margin-right:auto}
+    #ta-note:empty{display:none}
+    #scan-ai-log:has(#ta-history[aria-pressed=true]) :is(#scan-ai-log-reset,#scan-ai-log-list,#scan-ai-log-status){display:none}
+    .receiver-card button[aria-pressed=true]{color:#00e73b;border-color:#00d73b}
+    #ta-width{margin-left:auto}
+    #ta-log{flex:1 1 0;min-height:84px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:304px;overflow:auto;margin:0;font:inherit}
+    .titlebar strong[data-auto]::after{content:"AUTO";font:inherit;font-size:11px;color:#bbb;margin-left:7px}
+    @media(max-width:500px){.titlebar{gap:5px;height:auto;flex-wrap:wrap}.titlebar strong{font-size:14px}}
+    @media(max-width:370px){#ta-panel form{grid-template-columns:minmax(0,1fr)}}
   </style>
 </head>
 <body data-role="">
@@ -161,12 +192,38 @@
         </dialog>
       </section>
       <section id="scan-ai-log" class="receiver-card log-card" aria-labelledby="scan-ai-log-title" hidden>
-        <div class="row"><h2 id="scan-ai-log-title" data-i18n="aiLog">Журнал Scan AI</h2><button id="scan-ai-log-reset" type="button" data-i18n="allPresets" hidden>Все частоты</button></div>
+        <div class="row"><button id="scan-ai-log-title" data-i18n="aiLog" aria-pressed="true">Журнал Scan AI</button><button id="ta-history" aria-pressed="false" hidden>APRS</button><button id="scan-ai-log-reset" type="button" data-i18n="allPresets" hidden>Все частоты</button></div>
         <div id="scan-ai-log-status" role="status"></div>
         <ul id="scan-ai-log-list"></ul>
+        <pre id="ta-log" hidden></pre>
       </section>
-      <section class="receiver-card"><h2 data-i18n="modulation">Модуляция</h2><div class="row"><button type="button" data-mode="LSB" hidden>LSB</button><button type="button" data-mode="FM">FM</button><button type="button" data-mode="AM">AM</button><button type="button" data-mode="USB">USB</button></div><div class="row"><label for="volume" data-i18n="volume">Громкость</label><input id="volume" type="range" min="0" max="100" value="80"><label><input id="mute" type="checkbox"> <span data-i18n="mute">Без звука</span></label></div>
+      <div class="receiver-side">
+      <section class="receiver-card"><h2 data-i18n="modulation">Модуляция</h2><div class="row"><button type="button" data-mode="LSB" hidden>LSB</button><button type="button" data-mode="FM">FM</button><button type="button" data-mode="AM">AM</button><button type="button" data-mode="USB">USB</button><button type="button" id="ta-width" title="Ширина полосы" hidden></button></div><div class="row"><label for="volume" data-i18n="volume">Громкость</label><input id="volume" type="range" min="0" max="100" value="80"><label><input id="mute" type="checkbox"> <span data-i18n="mute">Без звука</span></label></div>
       <h2 class="signal-heading" data-i18n="signal">Уровень сигнала</h2><div class="meter"><div id="meter-fill" class="meter-fill"></div></div><div class="meter-scale"><span>S1</span><span>S3</span><span>S5</span><span>S7</span><span>S9</span><span>+</span></div><div id="meter-value" class="small">RSSI —</div><div class="row"><button id="record" type="button" data-i18n="recordStart">● Запись</button><span class="small" data-i18n="recordNote">Запись принимаемого звука в браузере</span></div></section>
+        <section class="receiver-card" id="ta-panel" hidden>
+          <header>
+            <button id="ta-toggle">APRS</button>
+            <div id="ta-tabs">
+              <button data-tab="config" aria-pressed="true" data-i18n="taStation"></button>
+              <button data-tab="form" aria-pressed="false" data-i18n="taMessages"></button>
+            </div>
+          </header>
+          <form id="ta-config" autocomplete="off">
+            <label><span data-i18n="taCall"></span><input id="ta-callsign" required maxlength="6" pattern="[a-zA-Z0-9]{3,6}" style="text-transform:uppercase"></label>
+            <label>SSID<input id="ta-ssid" type="number" min="0" max="15" required></label>
+            <label><span data-i18n="taLat"></span><input id="ta-lat" type="number" min="-90" max="90" step="0.000001" required></label>
+            <label><span data-i18n="taLon"></span><input id="ta-lon" type="number" min="-180" max="180" step="0.000001" required></label>
+            <label><span data-i18n="taInterval"></span><input id="ta-interval" type="number" min="0" max="60" required></label>
+            <footer><button type="button" id="ta-reset" data-i18n="taUndo"></button><button id="ta-save" data-i18n="taSave"></button></footer>
+          </form>
+          <form id="ta-form" hidden>
+            <label class="full"><span data-i18n="taRecipient"></span><input id="ta-to" placeholder="CALL-SSID" required maxlength="9" pattern="[A-Za-z0-9]{1,6}(-[0-9]{1,2})?"></label>
+            <label class="full">ASCII<input id="ta-text" required maxlength="30" pattern="[ -~]{1,30}"><span id="ta-count">0/30</span></label>
+            <footer class="full"><button type="button" id="ta-beacon" data-i18n="taBeacon"></button><button id="ta-send" data-i18n="taSend"></button></footer>
+          </form>
+          <div class="small" id="ta-note" role="status"></div>
+        </section>
+      </div>
     </div>
     </div>
     <div class="console">
@@ -594,6 +651,17 @@ Object.assign(words.zh, {
   stationNote: "播出时间表仅供参考，实际接收效果因地而异。",
   wfmNeeded: "接收 64–108 MHz 宽带调频请使用 Dock 0.32.21x",
 });
+const radioLabels={
+  en:['Station','Messages','Callsign','Lat °','Lon °','Beacon, min','Reset','Save','To','Beacon','Send','On','Off','0 disables automatic beacons','Turn off APRS to edit','Exit the radio menu to edit'],
+  ru:['Станция','Сообщения','Позывной','Шир. °','Долг. °','Маяк, мин','Сброс','Запись','Кому','Маяк','Отправить','Вкл','Выкл','0 отключает автомаяк','Для настройки выключите APRS','Выйдите из меню рации'],
+  de:['Station','Nachrichten','Rufzeichen','Breite °','Länge °','Bake, min','Zurück','Sichern','An','Bake','Senden','Ein','Aus'],
+  es:['Estación','Mensajes','Indicativo','Lat °','Lon °','Baliza, min','Revertir','Guardar','Para','Baliza','Enviar','Sí','No'],
+  fr:['Station','Messages','Indicatif','Lat °','Lon °','Balise, min','Annuler','Sauver','À','Balise','Envoyer','Oui','Non'],
+  zh:['电台','消息','呼号','纬度 °','经度 °','信标 分','重置','保存','收件人','信标','发送','开','关']
+};
+for(const [lang,labels] of Object.entries(radioLabels)){
+  if(words[lang]) labels.forEach((value,i)=>words[lang]['ta'+('Station Messages Call Lat Lon Interval Undo Save Recipient Beacon Send On Off IntervalTip Disable Exit'.split(' ')[i])]=value);
+}
 let language = localStorage.getItem('sdr-language') || 'en';
 if (!Object.hasOwn(words, language)) language = 'en';
 const t = key => words[language][key] ?? words.en[key];
@@ -739,6 +807,89 @@ function drawLcd(data){lcd.replaceChildren();if(!data){lcd.classList.add('empty'
 let radioSnapshot = null;
 let lastLcdFrame = null;
 
+const ta = id => document.getElementById('ta-'+id);
+const taKeys=['callsign','ssid','lat','lon','interval'];
+let taDirty=false;
+ta('tabs').onclick=e=>{
+  if(!e.target.dataset.tab)return;
+  for(const btn of ta('tabs').children){
+    btn.setAttribute('aria-pressed',String(btn===e.target));
+    ta(btn.dataset.tab).hidden=btn!==e.target;
+  }
+};
+ta('text').oninput=()=>ta('count').textContent=ta('text').value.length+'/30';
+ta('config').oninput=()=>{taDirty=true;renderTA(radioSnapshot)};
+ta('reset').onclick=()=>{taDirty=false;renderTA(radioSnapshot)};
+ta('config').onsubmit=async e=>{
+  e.preventDefault();
+  if(ta('save').disabled || !confirm('Записать настройки APRS и перезагрузить рацию? APRS останется выключенным.'))return;
+  const fields=Object.fromEntries(taKeys.map(k=>[k,k==='callsign'?ta(k).value.toUpperCase():Number(ta(k).value)]));
+  try{
+    await postCommand('aprs',{action:'settings',...fields});
+    taDirty=false;
+    ta('save').disabled=true;
+    message.textContent='Запрос отправлен. Дождитесь чтения настроек рации.';
+  }catch(err){message.textContent=err.message}
+};
+function renderTA(d) {
+  const active = Boolean(d.online && d.ta1js && /^TA1JS/i.test(d.firmware));
+  const title = document.querySelector('.titlebar strong');
+  title.toggleAttribute('data-auto',!!d.autoProtocol);
+  title.textContent = d.unknown_protocol ? 'Неизвестная прошивка' : active ? d.firmware :
+    d.autoProtocol && !d.online ? 'Поиск рации' : 'Quansheng Dock';
+  document.body.classList.toggle('ta-active',active);
+  ta('panel').hidden = !active;
+  ta('width').hidden=!active;
+  ta('history').hidden=!active || !isOperator;
+  if (!active) {
+    if(logAPRS) selectLog(false);
+    if (d.online && !d.ta1js) taDirty=false;
+    return;
+  }
+  const busy = !online || !isOperator || radioTransmitting() || d.preset_busy || d.mode==='TX';
+  ta('toggle').textContent = 'APRS · '+t(d.aprs?'taOn':'taOff');
+  ta('toggle').setAttribute('aria-pressed',String(!!d.aprs));
+  ta('toggle').setAttribute('aria-label','APRS '+t(d.aprs?'taOff':'taOn'));
+  ta('toggle').disabled = busy || (!d.aprs && d.callsign!=='N0CALL' && !d.aprs_tx);
+  ta('width').textContent = d.bandwidth ? 'Narrow' : 'Wide';
+  ta('width').disabled = busy;
+  ta('interval').parentElement.title=t('taIntervalTip');
+  ta('tabs').hidden = !isOperator;
+  if(!isOperator) ta('config').hidden=true;
+  const locked=busy || d.aprs || d.view!==0;
+  for(const key of taKeys){
+    if(!taDirty && document.activeElement!==ta(key)) ta(key).value=d[key]??'';
+    ta(key).disabled=locked;
+  }
+  ta('config').title=d.aprs?t('taDisable'):d.view?t('taExit'):'';
+  ta('save').disabled=locked || !taDirty;
+  ta('reset').disabled=!taDirty;
+  if(logAPRS && d.aprs_revision!==lastPacketRevision) loadPackets(d.aprs_revision);
+  ta('send').disabled = ta('beacon').disabled = busy || !d.aprs || !d.aprs_tx || !d.callsign || d.callsign==='N0CALL';
+  ta('note').textContent = d.notice || (d.lcd_stale ? 'LCD не обновляется. Показан последний полученный кадр.' : '');
+  document.getElementById('meter-value').textContent = 'RSSI '+(d.signal??'—')+' · '+(d.battery_v??'—')+' V';
+  document.getElementById('meter-fill').style.width = Math.min(100,(d.signal||0)/2.55)+'%';
+}
+async function taCommand(action,extra={}) {
+  try { await postCommand('aprs',{action,...extra}); }
+  catch(e){ message.textContent=e.message; }
+}
+ta('toggle').onclick=()=>{
+  const d=radioSnapshot;
+  if(!d.aprs && d.callsign!=='N0CALL'){
+    const beacon=d.interval?' Возможна отправка координат через 15 секунд и затем каждые '+d.interval+' мин.':'';
+    if(!confirm('APRS может автоматически подтверждать сообщения в эфире.'+beacon+' Включить?')) return;
+  }
+  taCommand(d.aprs?'off':'on');
+};
+ta('width').onclick=()=>postCommand('bandwidth',{bandwidth:radioSnapshot.bandwidth?0:1}).catch(e=>message.textContent=e.message);
+ta('beacon').onclick=()=>{if(confirm('Передать в эфир маяк с сохранёнными координатами?')) taCommand('beacon')};
+ta('form').onsubmit=e=>{
+  e.preventDefault();
+  const to=ta('to').value.toUpperCase(), text=ta('text').value;
+  if(confirm('Передать в эфир сообщение для '+to+'?')) taCommand('message',{to,text});
+};
+
 function refresh() {
   if (!radioSnapshot) return;
   const data = radioSnapshot;
@@ -759,7 +910,9 @@ function refresh() {
   editable.forEach(control => control.disabled = hfLocked || screenOnly || !isOperator || !online || radioTransmitting() || Boolean(data.preset_busy));
   const rf = hfActive && data.spectrum?.hf;
   const capable = hfActive && /0[._]32[._]21y$/.test(data.firmware);
-  if (!rf) updateAudioPlot(hfActive ? data.hf : null);
+  renderTA(data);
+  if (data.ta1js && data.frequency_mhz) updateAudioPlot({frequency_khz:data.frequency_mhz*1000,mode:data.modulation_applied});
+  else if (!rf) updateAudioPlot(hfActive ? data.hf : null);
   else if (audioBand) {
     audioBand = '';
     lastRange = '';
@@ -817,6 +970,7 @@ function refresh() {
   ptt.classList.toggle('ready', !ptt.disabled);
   if (!data.screen_b64 || data.screen_b64 !== lastLcdFrame) {
     drawLcd(data.screen_b64);
+    if (online && data.aprs) lcd.textContent = 'APRS · LCD на паузе';
     lastLcdFrame = data.screen_b64;
   }
   if (!hfLocked && !data.channel_scan?.active && !data.scan_ai?.active) drawSpectrum(data.spectrum);
@@ -864,6 +1018,8 @@ function connectRadioEvents() {
   };
   events.onerror = async () => {
     radioSnapshot = null;
+    ta('panel').hidden = ta('history').hidden = ta('width').hidden = true;
+    selectLog(false);
     online = false;
     audioWasReady = false;
     syncReceiveAudio();
@@ -929,7 +1085,30 @@ const scanAILogList = document.getElementById('scan-ai-log-list');
 scanAILog.hidden = !isOperator;
 if (isOperator) scanAILogStatus.textContent = t('aiLogLoading');
 const scanAILogReset = document.getElementById('scan-ai-log-reset');
+let logAPRS=false,lastPacketRevision=null,packetRequest=0;
+function selectLog(aprs){
+  logAPRS=aprs && !ta('history').hidden;
+  ta('history').setAttribute('aria-pressed',String(logAPRS));
+  document.getElementById('scan-ai-log-title').setAttribute('aria-pressed',String(!logAPRS));
+  ta('log').hidden=!logAPRS;
+  if(logAPRS) loadPackets(radioSnapshot.aprs_revision);
+}
+async function loadPackets(revision){
+  const id=++packetRequest;
+  lastPacketRevision=revision;
+  try{
+    const r=await fetch('/api/radio/aprs/logs',{cache:'no-store'});
+    if(!r.ok)throw Error();
+    const rows=await r.json();
+    if(id!==packetRequest || !logAPRS)return;
+    ta('log').textContent=(radioSnapshot.aprs_log_error?'Ошибка сохранения журнала\n':'')+
+      (rows.length?'UTC · '+rows.length+' / 1000\n\n'+rows.reverse().join('\n\n'):'Принятых пакетов пока нет');
+  }catch{ta('log').textContent='Не удалось прочитать журнал APRS'}
+}
+ta('history').onclick=()=>selectLog(true);
+document.getElementById('scan-ai-log-title').onclick=()=>selectLog(false);
 function showFrequencyLog(frequency) {
+  selectLog(false);
   logFrequency = frequency;
   scanAILogReset.hidden = frequency === null;
   scanAILogList.replaceChildren();
@@ -1028,7 +1207,7 @@ function updatePresetButtons() {
   const canScan = visiblePresets.some(preset => !preset.receiver);
   const favorite = hasSelection && Object.hasOwn(favorites, selectedPresetId);
   presetScanButton.textContent = t(channelScan.active ? 'stopPresetScan' : 'scanPresets');
-  presetScanButton.disabled = scanAI.active || screenOnly || !online || presetRequestPending || (!channelScan.active && (presetRadioBusy || !canScan));
+  presetScanButton.disabled = radioSnapshot?.ta1js || scanAI.active || screenOnly || !online || presetRequestPending || (!channelScan.active && (presetRadioBusy || !canScan));
   scanAIButton.hidden = !isOperator || !scanAIEnabled;
   scanAIButton.textContent = scanAI.active ? t('stopScanAI') : 'Scan AI';
   scanAIButton.disabled = presetRequestPending || scanAI.phase === 'stopping'
@@ -1354,23 +1533,24 @@ loadPresets();
 
 async function postCommand(path,body){if(!isOperator)return;const r=await fetch('/api/radio/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-SDR-Control':'1'},body:JSON.stringify(body)});if(!r.ok)throw Error('Команда не отправлена: '+r.status)}
 const keypad = document.getElementById('controls');
-const bandKey = keypad.querySelector('[data-key="1"]');
+
 let bandPressStart = null;
-bandKey.addEventListener('pointerdown', event => {
+keypad.addEventListener('pointerdown', event => {
   if (event.isPrimary && event.button === 0) bandPressStart = performance.now();
 });
-bandKey.addEventListener('pointercancel', () => { bandPressStart = null; });
-bandKey.addEventListener('contextmenu', event => event.preventDefault());
+keypad.addEventListener('pointercancel', () => { bandPressStart = null; });
+keypad.addEventListener('contextmenu', event => event.preventDefault());
 keypad.addEventListener('click', async event => {
   let key = event.target.closest('button[data-key]')?.dataset.key;
-  if (key && audioBand) { bandPressStart = null; return pressHf(key); }
+  if (key && audioBand && !radioSnapshot?.ta1js) { bandPressStart = null; return pressHf(key); }
+  const held = !!(radioSnapshot?.ta1js && event.detail && bandPressStart !== null && performance.now()-bandPressStart>=400);
   if (key === '1' && event.detail && bandPressStart !== null && performance.now() - bandPressStart >= 400) {
     key = 'BAND';
   }
   bandPressStart = null;
   if (!key || !online || scanning || radioTransmitting() || radioSnapshot?.preset_busy) return;
   message.textContent = '';
-  try { await postCommand('key', {key}); } catch (error) { message.textContent = error.message; }
+  try { await postCommand('key', {key,held}); } catch (error) { message.textContent = error.message; }
 });
 scanStart.addEventListener('click',async()=>{
   if (spanInput.dataset.hf) {
@@ -1399,7 +1579,7 @@ waterfall.addEventListener('pointermove',e=>{const r=waterfall.getBoundingClient
     return;
   }
   const f=Number(waterfall.dataset.hoverFrequency);setFrequency(f);if(!online){message.textContent=t('noRadio');return}if(!scanning){message.textContent=t('clickStart');return}try{await postCommand('tune',{frequency_mhz:f});message.textContent='';refresh()}catch(e){message.textContent=e.message}});
-for(const b of document.querySelectorAll('[data-mode]'))b.onclick=async()=>{if(audioBand)return pressHf(b.dataset.mode);try{await postCommand('modulation',{mode:b.dataset.mode});message.textContent=''}catch(e){message.textContent=e.message}};
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=async()=>{if(audioBand && !radioSnapshot?.ta1js)return pressHf(b.dataset.mode);try{await postCommand('modulation',{mode:b.dataset.mode});message.textContent=''}catch(e){message.textContent=e.message}};
 document.querySelector('#volume').oninput=e=>rxAudio.volume=Number(e.target.value)/100;mute.onchange=e=>rxAudio.muted=e.target.checked;
 let recorder,recordChunks=[];document.querySelector('#record').onclick=()=>{const b=document.querySelector('#record');if(recorder?.state==='recording'){recorder.stop();b.textContent=t('recordStart');return}const stream=rxAudio.captureStream?.();if(!stream||!window.MediaRecorder){message.textContent=t('recordingUnsupported');return}recordChunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)recordChunks.push(e.data)};recorder.onstop=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob(recordChunks,{type:recorder.mimeType}));a.href=url;a.download='sdr-recording.webm';a.click();URL.revokeObjectURL(url)};recorder.start();b.textContent=t('recordStop')};
 soundButton.onclick = async () => {

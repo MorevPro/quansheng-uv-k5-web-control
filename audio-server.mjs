@@ -28,6 +28,7 @@ const passwords = {
 };
 const sessionLifetimeMs = 12 * 60 * 60 * 1000;
 const serialDevice = process.env.SERIAL_DEVICE || 'auto';
+let ta1js = process.env.RADIO_PROTOCOL === 'ta1js';
 const k5Viewer = process.env.RADIO_PROTOCOL === 'k5viewer';
 const qdnhHost = k5Viewer ? undefined : process.env.QDNH_HOST;
 const allowedKeys = new Set(['0','1','2','3','4','5','6','7','8','9','UP','DOWN','MENU','EXIT','SCAN','FN','SIDE1','SIDE2','BAND']);
@@ -152,6 +153,10 @@ function handlePresetRequest(request, response, pathname, role) {
   }
   if (!selecting && !scanning && role !== 'operator') { json(403, { error: 'Справочник меняет оператор' }); return; }
   if (ai && role !== 'operator') { json(403, { error: 'Scan AI управляет оператор' }); return; }
+  if (ta1js && scanning) { json(409, {error:'TA1JS не поддерживает сканирование Dock'}); return; }
+  if (ta1js && selecting && (radio.aprs || radio.view || radio.mode === 'TX')) {
+    json(409, {error:'Отключите APRS и вернитесь на главный экран'}); return;
+  }
   if (k5Viewer && (selecting || scanning)) {
     json(409, { error: 'F4HWN v4.3 поддерживает только просмотр экрана через K5Viewer' });
     return;
@@ -374,8 +379,10 @@ setInterval(() => {
   }
 }, 250).unref();
 
+const autoProtocol = process.env.RADIO_PROTOCOL === 'auto' && !qdnhHost;
 function startBridge() {
-  const script = k5Viewer ? './k5viewer_bridge.py' : './dock_bridge.py';
+  bridgeBuffer = '';
+  const script = autoProtocol || ta1js ? "./ta1js_bridge.py" : k5Viewer ? './k5viewer_bridge.py' : './dock_bridge.py';
   bridge = spawn('/usr/bin/python3', [fileURLToPath(new URL(script, import.meta.url)), qdnhHost ? 'QDNH' : serialDevice], {
     stdio: ['pipe', 'pipe', 'inherit'],
   });
@@ -388,6 +395,7 @@ function startBridge() {
       const line = bridgeBuffer.slice(0, index);
       bridgeBuffer = bridgeBuffer.slice(index + 1);
       try { radio = JSON.parse(line); } catch { continue; }
+      if (autoProtocol) ta1js = Boolean(radio.firmware?.startsWith('TA1JS'));
       if (!radio.transport_connected || (radio.hf_request_id === hfRequestId && !radio.hf_pending)) hfRequestId = null;
       if (txSession && hfBlocksRadio()) stopTx('Передача отключена в режиме КВ');
       if (closingTx && (!radio.online || radio.ptt_released === closingTx.id)) closingTx = null;
@@ -449,13 +457,19 @@ function requestRole(request) {
 
 function radioState(role) {
   const { ptt_ready, ptt_failed, ptt_released, hf_request_id, ...publicRadio } = radio;
-  const state = { ...publicRadio, screen_only: k5Viewer, audio_ready: audioReady,
+  if (role !== 'operator') {
+    delete publicRadio.aprs_revision;
+    delete publicRadio.callsign;
+    delete publicRadio.lat;
+    delete publicRadio.lon;
+  }
+  const state = { ...publicRadio, autoProtocol, ta1js, aprs_tx: ta1js && role === 'operator' && txEnabled, screen_only: k5Viewer, audio_ready: audioReady,
     wfm_supported: supportsWfm(),
     hf_pending: Boolean(hfRequestId || radio.hf_pending),
     tx_enabled: role === 'operator' && !hfBlocksRadio() && txAvailable(), tx_active: Boolean(txSession),
     tx_preparing: Boolean(txSession && !txSession.ready),
     tx_restoring: Boolean(closingTx),
-    scan_ai_enabled: scanAI.enabled, scan_ai: { ...scanAI.status, pending: scanAI.pending.length,
+    scan_ai_enabled: !ta1js && scanAI.enabled, scan_ai: { ...scanAI.status, pending: scanAI.pending.length,
       processing: Boolean(scanAI.processing), workerError: scanAI.workerError },
     scan_ai_log_revision: scanAI.logRevision, popularity_revision: scanAI.revision };
   if (scanAI.status.active) {
@@ -496,7 +510,7 @@ function requireOperator(role, response) {
 
 function txAvailable() {
   const hardware = /^hw:CARD=([\w-]+),DEV=(\d+)$/.exec(txDevice);
-  return !k5Viewer && txEnabled && (!hardware || existsSync(`/proc/asound/${hardware[1]}/pcm${hardware[2]}p/info`));
+  return (!ta1js || (!radio.aprs && radio.modulation_applied === "FM")) && !k5Viewer && txEnabled && (!hardware || existsSync(`/proc/asound/${hardware[1]}/pcm${hardware[2]}p/info`));
 }
 
 function startEncoder() {
@@ -546,10 +560,21 @@ document.querySelectorAll('[data-login]').forEach(element => {
 const controlPage = readFileSync(new URL('./control.html', import.meta.url), 'utf8');
 const txWorklet = readFileSync(new URL('./tx-worklet.js', import.meta.url));
 const sessionCookie = 'Path=/; HttpOnly; Secure; SameSite=Lax';
-const radioCommands = ['/api/radio/key', '/api/radio/scan', '/api/radio/tune', '/api/radio/modulation', '/api/radio/hf'];
+const radioCommands = ['/api/radio/aprs', '/api/radio/bandwidth', '/api/radio/key', '/api/radio/scan', '/api/radio/tune', '/api/radio/modulation', '/api/radio/hf'];
 const server = http.createServer((request, response) => {
   const pathname = new URL(request.url, 'http://localhost').pathname;
   const role = requestRole(request);
+  if (pathname === '/api/radio/aprs/logs') {
+    if (!requireOperator(role,response)) return;
+    if (request.method !== 'GET') { response.writeHead(405).end(); return; }
+    if (!ta1js || !radio.online || !radio.firmware?.startsWith('TA1JS')) { response.writeHead(409).end(); return; }
+    const path = join(stateDirectory,'ta1js-packets.json');
+    try {
+      const log = existsSync(path) ? readFileSync(path) : '[]';
+      response.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(log);
+    } catch { response.writeHead(500).end(); }
+    return;
+  }
   if (pathname === '/api/radio/presets/scan-ai/logs') {
     if (!requireOperator(role, response)) return;
     if (request.method !== 'GET') { response.writeHead(405, { Allow: 'GET' }).end(); return; }
@@ -697,6 +722,9 @@ const server = http.createServer((request, response) => {
         if (!command || typeof command !== 'object' || Array.isArray(command)) {
           response.writeHead(400).end(); return;
         }
+        if (ta1js && ['/api/radio/hf','/api/radio/scan','/api/radio/tune'].includes(pathname)) {
+          response.writeHead(409).end(); return;
+        }
         if (pathname === '/api/radio/hf') {
           const { mode, frequency_khz: khz } = command;
           if (mode !== 'off' && (!validSiFrequency(mode, khz))) {
@@ -724,7 +752,34 @@ const server = http.createServer((request, response) => {
           response.writeHead(202).end(); return;
         }
         if (hfBlocksRadio()) { response.writeHead(409).end(); return; }
-        if (pathname === '/api/radio/tune') {
+        if (pathname === '/api/radio/aprs' || pathname === '/api/radio/bandwidth') {
+          if (!ta1js || !radio.online || !radio.firmware?.startsWith('TA1JS') || txSession || radio.mode === 'TX') { response.writeHead(409).end(); return; }
+          const {action, to, text, bandwidth} = command;
+          if (pathname.endsWith('/bandwidth') && [0,1].includes(bandwidth)) {
+            command = {bandwidth};
+          } else if (!pathname.endsWith('/aprs')) {
+            response.writeHead(400).end(); return;
+          } else if (action === 'settings') {
+            const {callsign,ssid,interval,lat,lon} = command;
+            if (radio.aprs || radio.view !== 0) { response.writeHead(409).end(); return; }
+            if (typeof callsign !== 'string' || !/^[A-Z0-9]{3,6}$/.test(callsign)
+                || !Number.isInteger(ssid) || ssid<0 || ssid>15
+                || !Number.isInteger(interval) || interval<0 || interval>60
+                || !Number.isFinite(lat) || Math.abs(lat)>90 || !Number.isFinite(lon) || Math.abs(lon)>180) {
+              response.writeHead(400).end(); return;
+            }
+            command = {aprs:action,callsign,ssid,interval,lat,lon};
+          } else if (action === 'off' || (action === 'on' && (txEnabled || radio.callsign === 'N0CALL'))) {
+            command = {aprs:action};
+          } else if (!txEnabled || !radio.callsign || radio.callsign === 'N0CALL' || !radio.aprs) {
+            response.writeHead(403).end(); return;
+          } else if (action === 'beacon') {
+            command = {aprs:action};
+          } else if (action === 'message' && typeof to === 'string' && /^[A-Z0-9]{1,6}(-([0-9]|1[0-5]))?$/.test(to)
+                     && typeof text === 'string' && /^[ -~]{1,30}$/.test(text) && text.trim()) {
+            command = {aprs:action,to,text};
+          } else { response.writeHead(400).end(); return; }
+        } else if (pathname === '/api/radio/tune') {
           const frequency = command.frequency_mhz;
           if (!Number.isFinite(frequency) || frequency < 50 || frequency > 600
               || !radio.spectrum?.active || txSession) { response.writeHead(400).end(); return; }
@@ -736,7 +791,7 @@ const server = http.createServer((request, response) => {
           command = { modulation: command.mode };
         } else if (pathname === '/api/radio/key') {
           if (!allowedKeys.has(command.key) || radio.spectrum?.active || txSession) { response.writeHead(400).end(); return; }
-          command = { key: command.key };
+          command = { key: command.key, held: ta1js && command.held === true };
         } else if (command.action === 'stop') {
           command = { scan: 'stop' };
         } else if (command.action === 'start') {
